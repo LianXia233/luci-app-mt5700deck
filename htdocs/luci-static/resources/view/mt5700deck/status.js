@@ -1,0 +1,534 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Mt5700Deck - live status dashboard (reference-cloned dashboard anatomy).
+
+'use strict';
+'require view';
+'require mt5700deck/compat';
+'require mt5700deck/api';
+'require mt5700deck/ui';
+/* global L, Mt5700DeckCompat, Mt5700DeckAPI, Mt5700DeckUI */
+
+function mtdFirstData(item) {
+	if (!item) return '';
+	if (item.data != null) return String(item.data);
+	if (item.raw_data != null) return String(item.raw_data);
+	if (item.error != null) return String(item.error);
+	return '';
+}
+
+function mtdBatItem(bat, idx) {
+	return (bat && bat.items && bat.items[idx]) || null;
+}
+
+/* ---- AT response parsing (values follow the module manual) ---- */
+function mtdAtData(data, cmd) {
+	if (!data) return null;
+	var m = String(data).match(new RegExp(cmd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*([^\\r\\n]+)'));
+	return m ? m[1].trim() : null;
+}
+
+function mtdConvRsrp(raw) { return raw === 0 ? -140 : (raw >= 97 ? -44 : -140 + raw); }
+function mtdConvRsrq(raw) { return raw === 0 ? -19.5 : (raw >= 34 ? -3 : -19.5 + raw * 0.5); }
+function mtdConvSinr(raw) {
+	var v = raw === 0 ? -20 : (raw >= 251 ? 30 : -20 + raw * 0.2);
+	v = Math.min(30, Math.max(-20, v));
+	return Math.round(v * 10) / 10;
+}
+function mtdConvRssi(raw) { return raw === 0 ? -120 : (raw >= 96 ? -25 : -121 + raw); }
+
+function mtdParseHcsq(text) {
+	var str = mtdAtData(text, '^HCSQ');
+	if (!str) return null;
+	var p = str.split(',');
+	var mode = p[0] ? p[0].replace(/"/g, '').trim() : '';
+	var net = /NR/.test(mode) ? 'NR' : (/LTE/.test(mode) ? 'LTE' : (/WCDMA/.test(mode) ? 'WCDMA' : (/GSM/.test(mode) ? 'GSM' : mode)));
+	function pick(i, conv) {
+		if (i >= p.length) return null;
+		var v = parseInt(p[i], 10);
+		if (isNaN(v) || v === 255) return null;
+		return conv(v);
+	}
+	var out = { mode: net, rssi: null, rsrp: null, rsrq: null, sinr: null };
+	if (net === 'NR') {
+		out.rsrp = pick(1, mtdConvRsrp);
+		out.sinr = pick(2, mtdConvSinr);
+		out.rsrq = pick(3, mtdConvRsrq);
+	} else if (net === 'LTE') {
+		out.rssi = pick(1, mtdConvRssi);
+		out.rsrp = pick(2, mtdConvRsrp);
+		out.sinr = pick(3, mtdConvSinr);
+		out.rsrq = pick(4, mtdConvRsrq);
+	} else {
+		out.rssi = pick(1, mtdConvRssi);
+	}
+	return out;
+}
+
+function mtdSysMode(code) {
+	var table = { '1': 'GSM', '3': 'WCDMA', '6': 'LTE', '7': 'NR' };
+	return table[String(code).trim()] || String(code || '');
+}
+
+function mtdParseHfreq(text) {
+	var out = [];
+	if (!text) return out;
+	String(text).split('\n').forEach(function (line) {
+		var m = line.match(/\^HFREQINFO:\s*(.+)/);
+		if (!m) return;
+		var p = m[1].split(',').map(function (s) { return s.trim(); });
+		if (p.length < 9 || (p.length - 2) % 7 !== 0) return;
+		var sys = mtdSysMode(p[1]);
+		for (var off = 2; off < p.length; off += 7) {
+			var g = p.slice(off, off + 7);
+			out.push({
+				sysMode: sys,
+				band: g[0] || '',
+				dlFcn: g[1] || '',
+				dlFreqKHz: parseInt(g[2], 10) || 0,
+				dlBwKHz: parseInt(g[3], 10) || 0
+			});
+		}
+	});
+	return out;
+}
+
+function mtdParseC5greg(text) {
+	var m = String(text || '').match(/\+C5GREG:\s*([^\r\n]+)/);
+	if (!m) return null;
+	var p = m[1].split(',').map(function (s) { return s.trim().replace(/^"|"$/g, ''); });
+	var stat = parseInt(p[1], 10);
+	var statText = { 0: '未注册', 1: '已注册（本地）', 2: '搜索中', 3: '被拒绝', 4: '未知', 5: '已注册（漫游）' }[stat] || '未知';
+	return { stat: statText, tac: p[2] || '', ci: p[3] || '' };
+}
+
+/* ^EONS: <mode>,<mccmnc>,"","",0,"<UCS2 hex>" */
+function mtdParseEons(text) {
+	var m = String(text || '').match(/\^EONS:\s*([^\r\n]+)/);
+	if (!m) return null;
+	var p = m[1].split(',');
+	var code = (p[1] || '').replace(/"/g, '').trim();
+	var hex = (p[5] || '').replace(/"/g, '').trim();
+	var name = '';
+	if (/^[0-9A-Fa-f]{4,}$/.test(hex)) {
+		var s = '';
+		for (var i = 0; i < hex.length - 1; i += 2) s += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+		name = s.replace(/\u0000/g, '').trim();
+	}
+	var table = { '46000': '中国移动', '46001': '中国联通', '46002': '中国移动', '46003': '中国电信', '46011': '中国电信', '46013': '中国电信' };
+	return { code: code, name: name || table[code] || '' };
+}
+
+function mtdParseTemp(text) {
+	var m = String(text || '').match(/\^CHIPTEMP:\s*([^\r\n]+)/);
+	if (!m) return null;
+	var f = m[1].split(',');
+	var v = parseInt(f[8] != null ? f[8] : f[0], 10);
+	if (isNaN(v) || v >= 65535) return null;
+	return Math.round(v) / 10;
+}
+
+function mtdParseCgpaddr(text) {
+	var m = String(text || '').match(/\+CGPADDR:\s*[^\r\n]*?"([^"]+)"/);
+	return m ? m[1] : null;
+}
+
+/* +CGDCONT: <cid>,"<pdp type>","<apn>",... — prefer a non-IMS APN. */
+function mtdParseApn(text) {
+	var any = null, found = null;
+	String(text || '').split('\n').forEach(function (line) {
+		var m = line.match(/\+CGDCONT:\s*(\d+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/);
+		if (!m) return;
+		var entry = { cid: m[1], type: m[2], apn: m[3] };
+		if (!entry.apn) return;
+		if (!any) any = entry;
+		if (entry.apn !== 'ims' && !found) found = entry;
+	});
+	return found || any;
+}
+
+function mtdCleanIccid(text) {
+	return String(text || '').replace(/[\r\n]+OK\s*$/i, '').replace(/^OK\s*/i, '').replace(/^\^ICCID:\s*/i, '').trim();
+}
+
+function mtdFmtBand(carrier) {
+	if (!carrier || !carrier.band) return '--';
+	var band = String(carrier.band);
+	if (carrier.sysMode === 'NR') return band.indexOf('n') === 0 ? band : 'n' + band;
+	if (carrier.sysMode === 'LTE') return band.indexOf('B') === 0 ? band : 'B' + band;
+	return band;
+}
+
+function mtdFmtFreq(khz) {
+	if (!khz) return '--';
+	return (khz / 1000).toFixed(1) + ' MHz';
+}
+
+function mtdFmtBw(khz) {
+	if (!khz) return '--';
+	return (khz / 1000).toFixed(1) + ' MHz';
+}
+
+function mtdFmtSignal(v, unit) {
+	return v == null ? '--' : v + ' ' + unit;
+}
+
+return L.view.extend({
+	render: function () {
+		var C = window.Mt5700DeckCompat;
+		var UI = window.Mt5700DeckUI;
+		var API = window.Mt5700DeckAPI;
+		var shell = UI.shell('状态总览', '模组链路、射频与流量的实时快照', 'status');
+
+		/* ---------------- row 1: status card + down/up speed cards ---------------- */
+		var row1 = document.createElement('div');
+		row1.className = 'mtd-dash-row';
+
+		var statusCard = document.createElement('section');
+		statusCard.className = 'mtd-card mtd-status-card mtd-span-2';
+		statusCard.setAttribute('data-role', 'status');
+		statusCard.innerHTML =
+			'<div class="mtd-status-inner">' +
+				'<div class="mtd-status-main">' +
+					'<div class="mtd-status-head">' +
+						'<span class="mtd-glyph">' + C.statusPulse() + '</span>' +
+						'<span class="mtd-card-title">状态</span>' +
+						'<span class="mtd-chip" data-role="state-chip"><i class="mtd-chip-dot"></i>等待采样</span>' +
+					'</div>' +
+					'<div class="mtd-status-ip-row">' +
+						'<button class="mtd-country-badge mtd-pressable" data-role="badge" type="button" aria-label="立即采样" title="点击立即采样">' +
+							C.flower(52, 'mtd-flower-mask') +
+							'<span class="mtd-country-code" data-role="mode">--</span>' +
+						'</button>' +
+					'<div class="mtd-ip-stack">' +
+						'<button class="mtd-ip-text" data-role="headline" type="button" title="点击复制模组标识">读取中…</button>' +
+						'<div class="mtd-ip6" data-role="subline">ICCID --</div>' +
+					'</div>' +
+				'</div>' +
+				'<div class="mtd-ip-chips" data-role="chips">' +
+					'<span class="mtd-chip">检测中</span>' +
+				'</div>' +
+					'<div class="mtd-status-cells">' +
+						'<div class="mtd-status-cell"><div class="mtd-status-cell-label">上次采样</div>' +
+							'<div class="mtd-status-cell-value" data-role="sampled">--:--:--</div></div>' +
+						'<div class="mtd-status-cell"><div class="mtd-status-cell-label">数据接口</div>' +
+							'<div class="mtd-status-cell-value is-muted" data-role="iface">--</div></div>' +
+					'</div>' +
+				'</div>' +
+				'<div class="mtd-start-toggle mtd-signal-orb is-running" data-role="fab" title="实时信号强度">' +
+					C.flower(90, 'mtd-flower-bg', true) +
+					'<span class="mtd-signal-readout" data-role="signal-readout">' +
+						'<span class="mtd-signal-bars" data-role="signal-bars"></span>' +
+						'<strong class="mtd-signal-value" data-role="signal-value">--</strong>' +
+						'<span class="mtd-signal-unit">dBm</span>' +
+					'</span>' +
+				'</div>' +
+			'</div>';
+
+		var speedDown = UI.speedCard('下载速率', 'arrowDown', 'down', 'mtd-span-1');
+		var speedUp = UI.speedCard('上传速率', 'arrowUp', 'up', 'mtd-span-1');
+		var speedPair = document.createElement('div');
+		speedPair.className = 'mtd-speed-pair';
+		speedPair.appendChild(speedUp);
+		speedPair.appendChild(speedDown);
+		/* One shared chart for the merged mobile card: both series overlaid. */
+		var dualChart = document.createElement('div');
+		dualChart.className = 'mtd-speed-dual-chart';
+		dualChart.setAttribute('data-role', 'dual-chart');
+		speedPair.appendChild(dualChart);
+		row1.appendChild(statusCard);
+		row1.appendChild(speedPair);
+		shell.body.appendChild(row1);
+
+		/* ---------------- row 2: usage card + modem info card ---------------- */
+		var row2 = document.createElement('div');
+		row2.className = 'mtd-dash-row';
+		var usageCard = UI.card('流量统计', 'clock', {
+			cls: 'mtd-span-2 mtd-usage-card',
+			end: '<button class="mtd-btn mtd-btn-sm mtd-pressable" data-role="reset-usage" type="button">' + C.icon('autorenew', 16) + '清零</button>'
+		});
+		usageCard.body.innerHTML =
+			'<div class="mtd-profile-usage" data-role="usage-body">' + UI.empty('正在读取流量统计', 'clock') + '</div>';
+		var infoCard = UI.card('模组信息', 'terminal', { cls: 'mtd-span-2 mtd-info-card' });
+		infoCard.body.innerHTML =
+			'<div data-role="info-body">' + UI.empty('正在读取模组信息', 'terminal') + '</div>';
+		row2.appendChild(usageCard);
+		row2.appendChild(infoCard);
+		shell.body.appendChild(row2);
+
+		/* ---------------- state & polling ---------------- */
+		var rxHistory = [];
+		var txHistory = [];
+		var rxPeak = 0, txPeak = 0;
+		var last = null, lastAt = 0;
+		var refreshInFlight = false;
+		var readyState = false;
+
+		function signalLevel(rsrp) {
+			if (rsrp == null) return -1;
+			if (rsrp >= -80) return 4;
+			if (rsrp >= -90) return 3;
+			if (rsrp >= -100) return 2;
+			if (rsrp >= -110) return 1;
+			return 0;
+		}
+
+		function paintSignal(hcsq) {
+			var orb = statusCard.querySelector('[data-role="fab"]');
+			var val = statusCard.querySelector('[data-role="signal-value"]');
+			var bars = statusCard.querySelector('[data-role="signal-bars"]');
+			var rsrp = hcsq && hcsq.rsrp != null ? hcsq.rsrp : null;
+			var lvl = signalLevel(rsrp);
+			val.textContent = rsrp == null ? '--' : String(rsrp);
+			var barHtml = '';
+			for (var i = 0; i < 5; i++) barHtml += '<i class="' + (i <= lvl ? 'is-on' : '') + '"></i>';
+			bars.innerHTML = barHtml;
+			orb.className = 'mtd-start-toggle mtd-signal-orb is-running' +
+				(lvl < 0 ? ' is-unknown' : lvl >= 3 ? ' is-strong' : lvl >= 2 ? ' is-fair' : ' is-weak');
+		}
+
+		function paintRunning() {
+			statusCard.classList.add('is-running');
+			var chip = statusCard.querySelector('[data-role="state-chip"]');
+			chip.className = 'mtd-chip ' + (readyState ? 'is-ok' : 'is-warn');
+			chip.innerHTML = '<i class="mtd-chip-dot"></i>' + (readyState ? '在线' : '未就绪');
+		}
+
+		function refreshRate() {
+			return API.netrate('').then(function (res) {
+				if (!res || res.success === false) throw new Error((res && res.error) || '接口计数不可用');
+				var rx = Number(res.rx_bytes) || 0;
+				var tx = Number(res.tx_bytes) || 0;
+				var now = Date.now();
+				var down = 0, up = 0;
+				if (last && lastAt && now > lastAt && rx >= last.rx && tx >= last.tx) {
+					var dt = (now - lastAt) / 1000;
+					down = (rx - last.rx) / dt;
+					up = (tx - last.tx) / dt;
+				}
+				last = { rx: rx, tx: tx };
+				lastAt = now;
+				rxHistory.push(down);
+				txHistory.push(up);
+				if (rxHistory.length > 60) rxHistory.shift();
+				if (txHistory.length > 60) txHistory.shift();
+				rxPeak = Math.max(rxPeak, down);
+				txPeak = Math.max(txPeak, up);
+
+				var d = C.splitBytes(down), u = C.splitBytes(up);
+				UI.countUp(speedDown.valueEl, Number(d.value), function (v) { return v.toFixed(1); });
+				speedDown.unitEl.textContent = d.unit + '/s';
+				speedDown.peakEl.textContent = '峰值 ' + C.rate(rxPeak);
+				speedDown.totalEl.textContent = '累计 ' + C.bytes(rx);
+				UI.countUp(speedUp.valueEl, Number(u.value), function (v) { return v.toFixed(1); });
+				speedUp.unitEl.textContent = u.unit + '/s';
+				speedUp.peakEl.textContent = '峰值 ' + C.rate(txPeak);
+				speedUp.totalEl.textContent = '累计 ' + C.bytes(tx);
+
+				UI.renderChart(speedDown.chartEl, rxHistory, { minScale: 8192 });
+				UI.renderChart(speedUp.chartEl, txHistory, { minScale: 8192 });
+				UI.renderDualChart(speedPair.querySelector('[data-role="dual-chart"]'), txHistory, rxHistory, { minScale: 8192 });
+				shell.setTraffic(C.rate(down), C.rate(up));
+				shell.setLive('live', '实时采样中');
+				statusCard.querySelector('[data-role="iface"]').textContent = res.device || '--';
+			}).catch(function (err) {
+				shell.setLive('wait', (err && err.message) || '等待数据');
+			});
+		}
+
+		function refreshDevice() {
+			var CMDS = ['ATI', 'AT^HCSQ?', 'AT^HFREQINFO?', 'AT+C5GREG?', 'AT+CPIN?',
+				'AT^ICCID?', 'AT^EONS=2', 'AT^CHIPTEMP?', 'AT+CGDCONT?', 'AT+CGPADDR'];
+			return Promise.all([
+				API.batch(CMDS).catch(function () { return null; }),
+				API.usb().catch(function () { return null; })
+			]).then(function (all) {
+				var bat = all[0] || {};
+				var usb = all[1] || {};
+				var map = {};
+				(bat.items || []).forEach(function (it) { map[String(it.cmd || '').toUpperCase()] = mtdFirstData(it); });
+
+				var ati = map['ATI'] || '';
+				var hcsq = mtdParseHcsq(map['AT^HCSQ?']);
+				var carriers = mtdParseHfreq(map['AT^HFREQINFO?']);
+				var reg = mtdParseC5greg(map['AT+C5GREG?']);
+				var cpin = map['AT+CPIN?'] || '';
+				var iccid = mtdCleanIccid(map['AT^ICCID?']);
+				var eons = mtdParseEons(map['AT^EONS=2']);
+				var operator = eons ? (eons.name ? eons.name + (eons.code ? ' (' + eons.code + ')' : '') : eons.code) : '';
+				var temp = mtdParseTemp(map['AT^CHIPTEMP?']);
+				var apnEntry = mtdParseApn(map['AT+CGDCONT?']);
+				var apn = apnEntry ? (apnEntry.apn + ' · ' + apnEntry.type + ' (CID ' + apnEntry.cid + ')') : '';
+				var ip = mtdParseCgpaddr(map['AT+CGPADDR']);
+
+				var modelMatch = ati.match(/^Model:\s*(.+)$/im);
+				var model = modelMatch ? modelMatch[1].trim() : (ati.split(/\r?\n/)[0] || 'MT5700M');
+				var mode = hcsq && hcsq.mode ? hcsq.mode : '--';
+				var ready = /READY/i.test(cpin);
+				readyState = ready;
+				var sim = ready ? 'READY' : (cpin.replace(/^\+CPIN:\s*/i, '') || '--');
+				var speed = (usb.success !== false && usb.speed_mbps) ? String(usb.speed_mbps) : '--';
+				var mainCarrier = carriers.length ? carriers[0] : null;
+
+				statusCard.querySelector('[data-role="mode"]').textContent = mode;
+				statusCard.querySelector('[data-role="headline"]').textContent = model || 'MT5700M';
+				statusCard.querySelector('[data-role="chips"]').innerHTML =
+					UI.chip('RSRP ' + mtdFmtSignal(hcsq && hcsq.rsrp, 'dBm'), ready ? 'ok' : 'warn') +
+					UI.chip('SINR ' + mtdFmtSignal(hcsq && hcsq.sinr, 'dB'), 'primary') +
+					UI.chip(mainCarrier ? mtdFmtBand(mainCarrier) : 'Band --', 'plain') +
+					UI.chip('SIM ' + sim, ready ? 'ok' : 'bad', ready);
+				statusCard.querySelector('[data-role="subline"]').textContent = iccid ? ('ICCID ' + iccid) : 'ICCID --';
+				statusCard.querySelector('[data-role="sampled"]').textContent = C.clock(Date.now() / 1000);
+				paintSignal(hcsq);
+				paintRunning();
+
+				var left = '';
+				left += '<div class="mtd-info-sec">射频信号</div>';
+				left += UI.kv('网络制式', mode);
+				left += UI.kv('RSRP', mtdFmtSignal(hcsq && hcsq.rsrp, 'dBm'));
+				left += UI.kv('RSRQ', mtdFmtSignal(hcsq && hcsq.rsrq, 'dB'));
+				left += UI.kv('SINR', mtdFmtSignal(hcsq && hcsq.sinr, 'dB'));
+				if (hcsq && hcsq.rssi != null) left += UI.kv('RSSI', mtdFmtSignal(hcsq.rssi, 'dBm'));
+
+				left += '<div class="mtd-info-sec">网络与小区</div>';
+				left += UI.kv('注册状态', reg ? reg.stat : '--');
+				left += UI.kv('TAC / CI', reg ? ((reg.tac || '--') + ' / ' + (reg.ci || '--')) : '--');
+				left += UI.kv('运营商', operator || '--');
+				left += UI.kv('APN', apn || '--');
+				left += UI.kv('IP 地址', ip || '--');
+
+				var right = '';
+				right += '<div class="mtd-info-sec">频段 / 载波</div>';
+				if (!carriers.length) {
+					right += UI.kv('载波', '--');
+				} else {
+					carriers.slice(0, 4).forEach(function (c, i) {
+						right += UI.kv((i === 0 ? '主载波' : '辅载波 ' + i) + (c.sysMode ? ' · ' + c.sysMode : ''), mtdFmtBand(c));
+						right += UI.kv('下行频点', c.dlFcn ? ('ARFCN ' + c.dlFcn + ' · ' + mtdFmtFreq(c.dlFreqKHz)) : '--');
+						right += UI.kv('带宽', mtdFmtBw(c.dlBwKHz));
+					});
+				}
+
+				right += '<div class="mtd-info-sec">模组与链路</div>';
+				right += UI.kv('模组标识', model || '--');
+				right += UI.kv('温度', temp == null ? '--' : temp + ' ℃');
+				right += UI.kv('USB 链路', speed === '--' ? '--' : speed + ' Mbps');
+				right += UI.kv('USB 产品', usb.product || '--');
+				right += UI.kv('ICCID', iccid || '--');
+
+				infoCard.body.querySelector('[data-role="info-body"]').innerHTML =
+					'<div class="mtd-info-col">' + left + '</div>' +
+					'<div class="mtd-info-col">' + right + '</div>';
+			});
+		}
+
+		function paintUsage(data) {
+			var totalRx = Number(data.total_rx) || 0;
+			var totalTx = Number(data.total_tx) || 0;
+			var sum = totalRx + totalTx;
+			var share = sum > 0 ? totalTx / sum : 0;
+			var pct = Math.round(share * 100);
+			var rows = [
+				['累计接收', C.bytes(totalRx)],
+				['累计发送', C.bytes(totalTx)],
+				['统计接口', data.device || '--'],
+				['数据来源', data.source || '--'],
+				['统计起始', data.start_ts ? C.clock(data.start_ts) : '--'],
+				['上次更新', data.last_ts ? C.clock(data.last_ts) : '--']
+			].map(function (row) {
+				return '<div class="mtd-usage-row"><span>' + C.esc(row[0]) + '</span><strong>' + C.esc(row[1]) + '</strong></div>';
+			}).join('');
+
+			var rxPct = 100 - pct;
+			var split =
+				'<div class="mtd-usage-split">' +
+					'<div class="mtd-usage-split-head">' +
+						'<span class="mtd-usage-split-title">上下行占比</span>' +
+						'<span class="mtd-usage-split-val">' +
+							'<b class="is-up">↑ ' + pct + '%</b>' +
+							'<b class="is-down">↓ ' + rxPct + '%</b>' +
+						'</span>' +
+					'</div>' +
+					'<div class="mtd-usage-bar" role="img" aria-label="上行 ' + pct + '%，下行 ' + rxPct + '%">' +
+						'<i class="mtd-usage-bar-up" style="width:' + pct + '%"></i>' +
+						'<i class="mtd-usage-bar-down" style="width:' + rxPct + '%"></i>' +
+					'</div>' +
+					'<div class="mtd-usage-legend">' +
+						'<span><i class="mtd-usage-dot is-up"></i>上行 ' + C.bytes(totalTx) + '</span>' +
+						'<span><i class="mtd-usage-dot is-down"></i>下行 ' + C.bytes(totalRx) + '</span>' +
+					'</div>' +
+				'</div>';
+
+			usageCard.body.querySelector('[data-role="usage-body"]').innerHTML =
+				'<div class="mtd-usage-wrap">' +
+					split +
+					'<div class="mtd-usage-rows">' + rows + '</div>' +
+				'</div>';
+		}
+
+		function refreshUsage() {
+			return API.usage().then(function (res) {
+				if (!res || res.success === false) throw new Error((res && res.error) || '统计不可用');
+				paintUsage(res.result || res);
+			}).catch(function (err) {
+				usageCard.body.querySelector('[data-role="usage-body"]').innerHTML =
+					UI.empty((err && err.message) || '统计暂不可用', 'clock');
+			});
+		}
+
+		function refreshAll() {
+			if (refreshInFlight) return Promise.resolve();
+			refreshInFlight = true;
+			shell.setRefreshBusy(true);
+			statusCard.querySelector('[data-role="badge"]').classList.add('is-refreshing');
+			return Promise.all([refreshRate(), refreshDevice(), refreshUsage()]).then(function () {
+				refreshInFlight = false;
+				shell.setRefreshBusy(false);
+				statusCard.querySelector('[data-role="badge"]').classList.remove('is-refreshing');
+			});
+		}
+
+		/* Polling runs continuously; the orb shows live signal strength (read-only). */
+		var pollFast = UI.polling(3000, refreshRate);
+		var pollSlow = UI.polling(15000, function () { return Promise.all([refreshDevice(), refreshUsage()]); });
+
+		statusCard.querySelector('[data-role="badge"]').addEventListener('click', function () {
+			refreshAll();
+		});
+		statusCard.querySelector('[data-role="headline"]').addEventListener('click', function () {
+			var text = statusCard.querySelector('[data-role="headline"]').textContent;
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(function () {
+					UI.toast('已复制：' + text, 'ok');
+				}).catch(function () { UI.toast(text, ''); });
+			} else {
+				UI.toast(text, '');
+			}
+		});
+		shell.onRefresh(refreshAll);
+
+		usageCard.querySelector('[data-role="reset-usage"]').addEventListener('click', function (ev) {
+			var btn = ev.currentTarget;
+			UI.confirm('清零流量统计', '将清零后端累计流量并写入持久文件，此操作不可撤销。').then(function (ok) {
+				if (!ok) return;
+				UI.setBusy(btn, true);
+				return API.usageCtl('reset').then(function (res) {
+					if (!res || res.success === false) throw new Error((res && res.error) || '清零失败');
+					UI.toast('流量统计已清零', 'ok');
+					return refreshUsage();
+				}).catch(function (err) {
+					UI.toast((err && err.message) || '清零失败', 'error');
+				}).then(function () { UI.setBusy(btn, false); });
+			});
+		});
+
+		var guard = window.setInterval(function () {
+			if (!document.body.contains(shell.el)) {
+				window.clearInterval(guard);
+				pollFast.stop();
+				pollSlow.stop();
+			}
+		}, 2000);
+
+		return shell.el;
+	}
+});

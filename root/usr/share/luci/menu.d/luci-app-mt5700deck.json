@@ -1,0 +1,111 @@
+{
+	"admin/mt5700deck": {
+		"title": "MT5700 控制台",
+		"order": 56,
+		"action": {
+			"type": "firstchild",
+			"recurse": true
+		},
+		"depends": {
+			"acl": [
+				"luci-app-mt5700deck"
+			]
+		}
+	},
+	"admin/mt5700deck/status": {
+		"title": "状态总览",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/status"
+		}
+	},
+	"admin/mt5700deck/messages": {
+		"title": "短信中心",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/messages"
+		}
+	},
+	"admin/mt5700deck/terminal": {
+		"title": "AT 终端",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/terminal"
+		}
+	},
+	"admin/mt5700deck/settings": {
+		"title": "服务设置",
+		"order": 110,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/settings"
+		}
+	},
+	"admin/mt5700deck/dial": {
+		"title": "拨号设置",
+		"order": 40,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/dial"
+		}
+	},
+	"admin/mt5700deck/network_settings": {
+		"title": "网络设置",
+		"order": 50,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/network_settings"
+		}
+	},
+	"admin/mt5700deck/modem_settings": {
+		"title": "模组设置",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/modem_settings"
+		}
+	},
+	"admin/mt5700deck/scan": {
+		"title": "网络扫描",
+		"order": 70,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/scan"
+		}
+	},
+	"admin/mt5700deck/schedule": {
+		"title": "定时任务",
+		"order": 80,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/schedule"
+		}
+	},
+	"admin/mt5700deck/logs": {
+		"title": "运行日志",
+		"order": 90,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/logs"
+		}
+	},
+	"admin/mt5700deck/sms_settings": {
+		"title": "短信设置",
+		"order": 100,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/sms_settings"
+		}
+	},
+	"admin/mt5700deck/upgrade": {
+		"title": "固件升级",
+		"order": 120,
+		"action": {
+			"type": "view",
+			"path": "mt5700deck/upgrade"
+		}
+	}
+}

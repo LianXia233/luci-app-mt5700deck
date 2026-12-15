@@ -1,0 +1,178 @@
+{
+	"luci-app-mt5700deck": {
+		"description": "Grant Mt5700Deck UI access to modem RPC, UCI and file helpers",
+		"read": {
+			"uci": [
+				"mt5700d",
+				"network"
+			],
+			"ubus": {
+				"file": [
+					"list",
+					"read",
+					"stat"
+				],
+				"mt5700": [
+					"at",
+					"batch",
+					"events",
+					"netrate",
+					"usage",
+					"usage_ctl",
+					"logs",
+					"notify_test",
+					"qq_bind_status",
+					"qq_menu",
+					"sms",
+					"usb"
+				],
+				"mt5700d": [
+					"at",
+					"batch",
+					"events",
+					"netrate",
+					"notify_test",
+					"qq_bind_status",
+					"qq_menu",
+					"qq_qr_cancel",
+					"qq_qr_poll",
+					"qq_qr_start",
+					"sms",
+					"task_cancel",
+					"task_list",
+					"task_status",
+					"usb",
+					"usage",
+					"usage_ctl",
+					"logs"
+				],
+				"log": [
+					"read"
+				],
+				"service": [
+					"list"
+				],
+				"uci": [
+					"get",
+					"state",
+					"configs"
+				]
+			},
+			"file": {
+				"/dev": [
+					"list"
+				],
+				"/dev/serial/by-id": [
+					"list"
+				],
+				"/etc/config/mt5700d": [
+					"read",
+					"stat"
+				],
+				"/etc/init.d/mt5700d": [
+					"list",
+					"read",
+					"stat"
+				],
+				"/usr/bin/mt5700d": [
+					"list",
+					"read",
+					"stat"
+				],
+				"/tmp/mt5700d-notifications.log": [
+					"read",
+					"stat"
+				],
+				"/tmp/mt5700d": [
+					"list"
+				],
+				"/tmp/mt5700d/*": [
+					"read",
+					"stat"
+				],
+				"/var/log/mt5700d-notifications.log": [
+					"read",
+					"stat"
+				],
+				"/tmp/*": [
+					"list"
+				],
+				"/var/log/*": [
+					"list"
+				]
+			}
+		},
+		"write": {
+			"uci": [
+				"mt5700d"
+			],
+			"ubus": {
+				"file": [
+					"write",
+					"read",
+					"stat"
+				],
+				"mt5700": [
+					"at",
+					"events",
+					"qq_menu",
+					"qq_qr_cancel",
+					"qq_qr_poll",
+					"qq_qr_start",
+					"sms",
+					"usage_ctl"
+				],
+				"mt5700d": [
+					"at",
+					"batch",
+					"events",
+					"notify_test",
+					"qq_menu",
+					"qq_qr_cancel",
+					"qq_qr_poll",
+					"qq_qr_start",
+					"sms",
+					"task_cancel",
+					"usage_ctl"
+				],
+				"rc": [
+					"init"
+				],
+				"service": [
+					"set",
+					"delete"
+				],
+				"uci": [
+					"add",
+					"set",
+					"delete",
+					"commit",
+					"apply",
+					"changes",
+					"revert",
+					"order"
+				]
+			},
+			"file": {
+				"/etc/config/mt5700d": [
+					"write",
+					"read",
+					"stat"
+				],
+				"/etc/init.d/mt5700d": [
+					"exec"
+				],
+				"/tmp/mt5700d-notifications.log": [
+					"write",
+					"read",
+					"stat"
+				],
+				"/var/log/mt5700d-notifications.log": [
+					"write",
+					"read",
+					"stat"
+				]
+			}
+		}
+	}
+}

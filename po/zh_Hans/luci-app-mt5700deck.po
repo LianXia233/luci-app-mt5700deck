@@ -1,0 +1,123 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-mt5700deck 1.0.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh_Hans\n"
+
+msgid "MT5700 控制台"
+msgstr "MT5700 控制台"
+
+msgid "MT5700 Deck"
+msgstr "MT5700 控制台"
+
+msgid "状态总览"
+msgstr "状态总览"
+
+msgid "短信中心"
+msgstr "短信中心"
+
+msgid "AT 终端"
+msgstr "AT 终端"
+
+msgid "服务设置"
+msgstr "服务设置"
+
+msgid "拨号设置"
+msgstr "拨号设置"
+
+msgid "网络设置"
+msgstr "网络设置"
+
+msgid "模组设置"
+msgstr "模组设置"
+
+msgid "网络扫描"
+msgstr "网络扫描"
+
+msgid "定时任务"
+msgstr "定时任务"
+
+msgid "运行日志"
+msgstr "运行日志"
+
+msgid "短信设置"
+msgstr "短信设置"
+
+msgid "固件升级"
+msgstr "固件升级"
+
+msgid "折叠导航"
+msgstr "折叠导航"
+
+msgid "独立插件"
+msgstr "独立插件"
+
+msgid "下行"
+msgstr "下行"
+
+msgid "上行"
+msgstr "上行"
+
+msgid "等待数据"
+msgstr "等待数据"
+
+msgid "刷新"
+msgstr "刷新"
+
+msgid "峰值"
+msgstr "峰值"
+
+msgid "暂无数据"
+msgstr "暂无数据"
+
+msgid "关闭"
+msgstr "关闭"
+
+msgid "有未保存的修改，请确认后再关闭"
+msgstr "有未保存的修改，请确认后再关闭"
+
+msgid "取消"
+msgstr "取消"
+
+msgid "确定"
+msgstr "确定"
+
+msgid "下行速率"
+msgstr "下行速率"
+
+msgid "上行速率"
+msgstr "上行速率"
+
+msgid "流量统计"
+msgstr "流量统计"
+
+msgid "模组信息"
+msgstr "模组信息"
+
+msgid "消息列表"
+msgstr "消息列表"
+
+msgid "命令输出"
+msgstr "命令输出"
+
+msgid "撰写短信"
+msgstr "撰写短信"
+
+msgid "外部 WebSocket 服务"
+msgstr "外部 WebSocket 服务"
+
+msgid "内部认证与维护"
+msgstr "内部认证与维护"
+
+msgid "模组链路、射频与流量的实时快照"
+msgstr "模组链路、射频与流量的实时快照"
+
+msgid "列表、发送与删除均复用后端短信事务接口"
+msgstr "列表、发送与删除均复用后端短信事务接口"
+
+msgid "只读指令优先，写操作请谨慎执行"
+msgstr "只读指令优先，写操作请谨慎执行"
+
+msgid "独立配置 UI，读写现有后端 UCI 键"
+msgstr "独立配置 UI，读写现有后端 UCI 键"
