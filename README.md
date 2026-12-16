@@ -46,11 +46,16 @@ make package/luci-app-mt5700deck/compile V=s
 
 ## GitHub Actions 云编译
 
-推送到 `master`、推送 `v*` 标签或在 Actions 页面手动派发时，会使用 `openwrt/sdk:aarch64_cortex-a53-25.12.5` 构建面向 ARM64 Cortex-A53（`mediatek/filogic`，MT798x 等）的 APK，并在构件中上传：
+推送到 `master`、推送 `v*` 标签或在 Actions 页面手动派发时，会使用 `openwrt/sdk:aarch64_cortex-a53-25.12.5` 构建面向 ARM64 Cortex-A53 的 APK。构建构件保留 7 天；`master` 成功后还会自动发布到固定 Release 标签 `latest-aarch64_cortex-a53`，推送 `v*` 标签时发布到对应版本标签。
+
+Release 附件包括：
 
 - `luci-app-mt5700deck-*.apk`
 - `luci-i18n-mt5700deck-zh-cn-*.apk`
 - `ARCH.txt`（SDK 实际架构、目标板和版本信息）
+- `SHA256SUMS`
+
+发布任务会删除除当前目标标签外的历史 GitHub Release，并先清理当前 Release 的旧附件再上传新包，因此 Releases 页面只保留最新一次发布；Git 标签不会被删除，版本历史仍可追溯。PR 构建只做检查和构件上传，不发布 Release。
 
 本仓库是纯 LuCI 前端包，OpenWrt 包元数据中的 `PKGARCH` 为 `all`；CI 使用 Cortex-A53 目标 SDK 生成与目标固件一致的 APK 依赖元数据，产物可安装到对应 A53 固件，也可用于其他兼容 OpenWrt 架构。LuCI/rpcd 基础组件假定由目标固件提供，包管理器额外解析 `luci-app-mt5700` 后端包。
 

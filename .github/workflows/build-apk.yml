@@ -67,3 +67,37 @@ jobs:
           path: out/aarch64_cortex-a53/
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    name: 发布并仅保留最新 Release
+    needs: build-aarch64-cortex-a53
+    if: >-
+      ${{
+        (github.event_name == 'push' &&
+          (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))) ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: release-apk-aarch64-cortex-a53
+      cancel-in-progress: false
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7.0.1
+
+      - name: 下载 APK 构件
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: luci-app-mt5700deck-apk-aarch64_cortex-a53-openwrt-25.12.5
+          path: release-assets
+
+      - name: 发布 Release 并清理历史 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest-aarch64_cortex-a53' }}
+        run: |
+          chmod +x scripts/ci-release.sh
+          scripts/ci-release.sh release-assets

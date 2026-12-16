@@ -91,13 +91,22 @@ ok(acl['luci-app-mt5700deck'].write.ubus.service.includes('set'), 'ACL must allo
 /* ---------- ARM64 Cortex-A53 APK CI ---------- */
 const ciWorkflow = read('.github/workflows/build-apk.yml');
 const ciScript = read('scripts/ci-build-apk.sh');
+const releaseScript = read('scripts/ci-release.sh');
 ok(/openwrt\/sdk:aarch64_cortex-a53-25\.12\.5/.test(ciWorkflow), 'CI must use the aarch64_cortex-a53 OpenWrt SDK image');
 ok(/actions\/checkout@v7(?:\.|\s|$)/m.test(ciWorkflow), 'CI must use Node24-native actions/checkout v7');
 ok(/actions\/upload-artifact@v7(?:\.|\s|$)/m.test(ciWorkflow), 'CI must use Node24-native actions/upload-artifact v7');
+ok(/actions\/download-artifact@v8(?:\.|\s|$)/m.test(ciWorkflow), 'CI must use Node24-native actions/download-artifact v8');
 ok(!/actions\/(checkout|upload-artifact)@v[0-6](?:\.|\s|$)/m.test(ciWorkflow), 'CI must not use Node20-era checkout/upload actions');
-ok(!/actions\/download-artifact@v[0-7](?:\.|\s|$)/m.test(ciWorkflow), 'CI must use download-artifact v8 if download is added');
+ok(!/actions\/download-artifact@v[0-7](?:\.|\s|$)/m.test(ciWorkflow), 'CI must not use Node20-era download-artifact actions');
+ok(/contents:\s*write/.test(ciWorkflow), 'Release job must have contents: write permission');
+ok(/latest-aarch64_cortex-a53/.test(ciWorkflow), 'Branch builds must use a rolling A53 release tag');
 ok(/EXPECTED_ARCH="aarch64_cortex-a53"/.test(ciScript), 'SDK build script must gate ARCH_PACKAGES to aarch64_cortex-a53');
 ok(/luci-i18n-mt5700deck-zh-cn/.test(ciScript), 'SDK build script must collect the Chinese language APK');
+ok(releaseScript.includes('gh api -X DELETE') && releaseScript.includes('repos/${GITHUB_REPOSITORY}/releases/${release_id}'), 'Release script must delete historical GitHub releases');
+ok(/gh release (create|edit)/.test(releaseScript), 'Release script must create or update the kept release');
+ok(releaseScript.includes('releases/assets/${asset_id}') && /gh release upload/.test(releaseScript), 'Release script must replace old release assets');
+ok(/SHA256SUMS/.test(releaseScript), 'Release script must publish checksums');
+ok((fs.statSync('scripts/ci-release.sh').mode & 0o111) !== 0, 'scripts/ci-release.sh must be executable');
 
 
 /* ---------- 中文 i18n 门禁 ---------- */
