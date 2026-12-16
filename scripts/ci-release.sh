@@ -91,23 +91,13 @@ trap 'rm -f "$NOTES_FILE"' EXIT
 
 if gh release view "$KEEP_TAG" >/dev/null 2>&1; then
 	echo "==> 更新现有 Release: $KEEP_TAG"
+	# 滚动标签已在上方显式移动；这里不能再传 --target，否则 gh 会按提交目标
+	# 处理已存在的标签并可能返回 404。附件使用 --clobber 原子覆盖同名文件。
 	gh release edit "$KEEP_TAG" \
 		--title "$TITLE" \
-		--notes-file "$NOTES_FILE" \
-		--target "$GITHUB_SHA"
+		--notes-file "$NOTES_FILE"
 
-	RELEASE_ID=$(gh release view "$KEEP_TAG" --json id --jq '.id')
-	while IFS= read -r asset_id; do
-		[ -n "$asset_id" ] || continue
-		echo "删除旧附件 ID: $asset_id"
-		gh api -X DELETE \
-			"repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
-	done < <(
-		gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?per_page=100" \
-			--jq '.[].id'
-	)
-
-	gh release upload "$KEEP_TAG" "${ASSETS[@]}"
+	gh release upload "$KEEP_TAG" "${ASSETS[@]}" --clobber
 else
 	echo "==> 创建 Release: $KEEP_TAG"
 	gh release create "$KEEP_TAG" \
