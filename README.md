@@ -52,7 +52,7 @@ make package/luci-app-mt5700deck/compile V=s
 - `luci-i18n-mt5700deck-zh-cn-*.apk`
 - `ARCH.txt`（SDK 实际架构、目标板和版本信息）
 
-本仓库是纯 LuCI 前端包，OpenWrt 包元数据中的 `PKGARCH` 为 `all`；CI 使用 Cortex-A53 目标 SDK 生成与目标固件一致的 APK 依赖元数据，产物可安装到对应 A53 固件，也可用于其他兼容 OpenWrt 架构。运行时仍需设备上存在 `luci-app-mt5700` 后端包。
+本仓库是纯 LuCI 前端包，OpenWrt 包元数据中的 `PKGARCH` 为 `all`；CI 使用 Cortex-A53 目标 SDK 生成与目标固件一致的 APK 依赖元数据，产物可安装到对应 A53 固件，也可用于其他兼容 OpenWrt 架构。LuCI/rpcd 基础组件假定由目标固件提供，包管理器额外解析 `luci-app-mt5700` 后端包。
 
 ## 视觉与动效
 

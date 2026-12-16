@@ -132,10 +132,11 @@ grep -qE "^CONFIG_PACKAGE_${PKG_NAME}=[my]$" .config || {
 }
 
 # ---------- 5. 编译 ----------
-JOBS=$(nproc 2>/dev/null || echo 2)
-echo "==> 开始编译 $PKG_NAME（jobs=$JOBS）"
+# 纯 LuCI 包没有大型编译任务；单线程可避免 OpenWrt 包依赖并行构建时的竞态，
+# 日志也与已验证的 mt5700 SDK 构建脚本保持一致。
+echo "==> 开始编译 $PKG_NAME（单线程）"
 make "package/$PKG_NAME/clean" V=s >/dev/null 2>&1 || true
-make "package/$PKG_NAME/compile" V=s -j"$JOBS"
+make "package/$PKG_NAME/compile" V=s
 
 # ---------- 6. 收集 APK ----------
 DEST="$OUT_DIR/$ARCH_PKGS"
