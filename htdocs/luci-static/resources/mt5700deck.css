@@ -12127,3 +12127,174 @@ a.mtd-round-action.mtd-back-luci:hover { filter: brightness(1.05); }
   .mtd-shell .mtd-header-actions { flex-wrap: wrap; justify-content: flex-end; }
   .mtd-shell .mtd-header-traffic { flex-wrap: wrap; justify-content: flex-end; }
 }
+
+/* ==========================================================================
+   真机截图回归：高分屏手机/CSS 720px 宽度下仍按窄屏重排。
+   Deck 自身在 859px 以下切换为底部导航，旧版双列卡片也必须在同一断点降列。
+   ========================================================================== */
+.mtd-shell input[type="checkbox"],
+.mtd-shell input[type="radio"] { accent-color: var(--mtd-primary); }
+
+.mtd-shell .mt-imei-code,
+.mtd-shell .mt-spec-val,
+.mtd-shell .mtd-detail-grid,
+.mtd-shell .mtd-detail-grid dd,
+.mtd-shell .mtd-detail-grid code,
+.mtd-shell .mtd-kv-value,
+.mtd-shell .mtd-info-col,
+.mtd-shell td,
+.mtd-shell .cbi-value-field,
+.mtd-shell .cbi-value-field input,
+.mtd-shell .cbi-value-field textarea,
+.mtd-shell .cbi-value-field select {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 自动刷新是设置型开关，而不是日志筛选小勾；与全局拨杆保持同一几何。 */
+html .mtd-shell .at-autorefresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--mtd-text);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+html .mtd-shell .at-autorefresh-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative !important;
+  width: 46px !important;
+  height: 27px !important;
+  min-width: 46px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--mtd-tile-deep) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  flex: 0 0 46px !important;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"]::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 4px !important;
+  left: 4px !important;
+  width: 19px !important;
+  height: 19px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #fff !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+  transform: translateX(0) !important;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.22s var(--mtd-ease) !important;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"]::after {
+  content: none !important;
+  display: none !important;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"]:checked {
+  background: var(--mtd-primary) !important;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"]:checked::before {
+  width: 21px !important;
+  height: 21px !important;
+  top: 3px !important;
+  transform: translateX(19px) !important;
+}
+html .mtd-shell .at-autorefresh input[type="checkbox"]:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 4px var(--mtd-primary-soft) !important;
+}
+
+@media (max-width: 859px) {
+  .mtd-shell .mt5700-grid,
+  .mtd-shell .mt5700-grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mtd-shell .mt5700-grid > *,
+  .mtd-shell .mt5700-grid-2 > * { min-width: 0; }
+
+  .mtd-shell .mt-imei-box,
+  .mtd-shell .mt-sysctl-item,
+  .mtd-shell .mt5700-panel-actions,
+  .mtd-shell .mt5700-btn-group {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .mtd-shell .mt-imei-box > *,
+  .mtd-shell .mt-sysctl-item > .mt-sysctl-info,
+  .mtd-shell .mt-sysctl-item > .mt5700-btn,
+  .mtd-shell .mt5700-panel-actions > *,
+  .mtd-shell .mt5700-btn-group > * {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .mtd-shell .mt5700-panel-actions > .at-autorefresh,
+  .mtd-shell .mt5700-panel-actions > select,
+  .mtd-shell .mt5700-panel-actions > .at-autorefresh + select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .mtd-shell .at-autorefresh select { margin-left: auto; }
+
+  /* AT 终端：输入框独占一行，发送/清空在下一行等宽，避免圆形按钮裁切文字。 */
+  .mtd-shell .mtd-terminal-toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mtd-shell .mtd-terminal-toolbar > .mtd-search {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none !important;
+    flex: 1 1 100% !important;
+  }
+  .mtd-shell .mtd-terminal-toolbar > .mtd-btn {
+    width: 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  /* 12 个导航项在手机上横向滑动，不再压缩标签或裁掉最后一项。 */
+  .mtd-bottom-nav {
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .mtd-bottom-nav::-webkit-scrollbar { display: none; }
+  .mtd-bottom-item {
+    flex: 0 0 72px;
+    width: 72px;
+    min-width: 72px;
+  }
+  .mtd-nav-slider { width: 72px; }
+
+  /* 底部浮动保存条抬到导航胶囊上方，避免操作按钮被遮挡。 */
+  .mtd-shell .mt5700-applybar {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .mtd-bottom-item {
+    flex-basis: 64px;
+    width: 64px;
+    min-width: 64px;
+  }
+  .mtd-nav-slider { width: 64px; }
+  .mtd-nav-label { font-size: 10px; }
+}

@@ -110,7 +110,14 @@ ok(/\.mtd-shell \.mt5700-btn-primary[\s\S]*background: var\(--mtd-primary\)/.tes
 ok(/\.mtd-shell \.cbi-button-remove[\s\S]*var\(--mtd-bad\)/.test(css), 'destructive buttons must use deck danger treatment');
 ok(/@media \(max-width: 768px\)[\s\S]*\.mtd-detail-grid/.test(css), 'detail grids must collapse on narrow screens');
 ok(/@media \(max-width: 768px\)[\s\S]*overflow-x: auto/.test(css), 'wide tables and tab strips must remain scrollable on mobile');
-ok(/MTD_UI_VERSION = '1\.0\.2'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+ok(/@media \(max-width: 859px\)[\s\S]*\.mt5700-grid-2[\s\S]*grid-template-columns: minmax\(0, 1fr\)/.test(css), 'legacy two-column cards must stack at the same breakpoint as bottom navigation');
+ok(/\.mtd-terminal-toolbar[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(css), 'AT terminal action row must not squeeze the send button into a clipped circle');
+ok(/\.mtd-bottom-nav[\s\S]*overflow-x: auto/.test(css), 'long mobile navigation must scroll instead of clipping items');
+ok(/\.mt-imei-code[\s\S]*overflow-wrap: anywhere/.test(css), 'long IMEI and IPv6 tokens must wrap inside narrow cards');
+ok(/\.at-autorefresh input\[type="checkbox"\][\s\S]*width: 46px/.test(css), 'auto-refresh setting checkbox must use the unified switch geometry');
+const uiJsForNav = read('htdocs/luci-static/resources/mt5700deck/ui.js');
+ok((uiJsForNav.match(/\{ id: '/g) || []).length >= 10, 'deck has enough mobile destinations to require a scrollable nav');
+ok(/MTD_UI_VERSION = '1\.0\.3'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
 
 const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
 [
