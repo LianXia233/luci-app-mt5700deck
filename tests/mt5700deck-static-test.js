@@ -61,6 +61,33 @@ const makefile = read('Makefile');
 ok(/PKG_NAME:=luci-app-mt5700deck/.test(makefile), 'Makefile package name mismatch');
 ok(!/luci-app-linkdeck/.test(makefile), 'Makefile still references old package');
 
+/* ---------- 对齐参考插件的网络详情与配置模块 ---------- */
+const statusJs = read('htdocs/luci-static/resources/view/mt5700deck/status.js');
+[
+	'AT+CIMI', 'AT+CGSN', 'AT+CGMR', 'AT+CGREG?', 'AT^DHCP?',
+	'AT^DSAMBR=', 'AT+C5GQOSRDP='
+].forEach((token) => ok(statusJs.indexOf(token) >= 0, `status.js missing modem query ${token}`));
+['网络信息', '设备信息', 'SIM 卡信息', 'APN 信息', '签约速率', 'IMSI', 'ICCID'].forEach((label) => {
+	ok(statusJs.indexOf(label) >= 0, `status.js missing detail label ${label}`);
+});
+ok(/mtdParsePdpAddresses/.test(statusJs) && /mtdParseDhcp/.test(statusJs), 'status.js must parse IPv4/IPv6/DHCP details');
+ok(/\.mtd-detail-grid/.test(css) && /\.mtd-detail-tab\.is-active/.test(css), 'CSS must style network detail tabs');
+
+const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
+[
+	'legacy/config-connection', 'legacy/config-network',
+	'legacy/config-notify', 'legacy/config-templates'
+].forEach((token) => ok(settingsJs.indexOf(token) >= 0, `settings.js missing config module ${token}`));
+const configBundle = [
+	'config-connection.js', 'config-network.js', 'config-notify.js', 'config-templates.js'
+].map((name) => read(`htdocs/luci-static/resources/mt5700deck/legacy/${name}`)).join('\n');
+['调制解调器连接', '网络与界面', '通知与推送', '推送文案'].forEach((label) => {
+	ok(configBundle.indexOf(label) >= 0, `config modules missing title ${label}`);
+});
+ok(/MtConfigDrawer\.open/.test(settingsJs), 'settings.js must open modular configuration drawer');
+ok(acl['luci-app-mt5700deck'].write.ubus.rc.includes('init'), 'ACL must allow service restart via rc.init');
+ok(acl['luci-app-mt5700deck'].write.ubus.service.includes('set'), 'ACL must allow procd service recovery via ubus');
+
 
 /* ---------- 中文 i18n 门禁 ---------- */
 function parsePo(text) {

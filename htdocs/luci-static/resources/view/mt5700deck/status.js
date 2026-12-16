@@ -6,7 +6,8 @@
 'require mt5700deck/compat';
 'require mt5700deck/api';
 'require mt5700deck/ui';
-/* global L, Mt5700DeckCompat, Mt5700DeckAPI, Mt5700DeckUI */
+'require mt5700deck/legacy/parse';
+/* global L, Mt5700DeckCompat, Mt5700DeckAPI, Mt5700DeckUI, Parse */
 
 function mtdFirstData(item) {
 	if (!item) return '';
@@ -98,7 +99,13 @@ function mtdParseC5greg(text) {
 	var p = m[1].split(',').map(function (s) { return s.trim().replace(/^"|"$/g, ''); });
 	var stat = parseInt(p[1], 10);
 	var statText = { 0: '未注册', 1: '已注册（本地）', 2: '搜索中', 3: '被拒绝', 4: '未知', 5: '已注册（漫游）' }[stat] || '未知';
-	return { stat: statText, tac: p[2] || '', ci: p[3] || '' };
+	return {
+		stat: statText,
+		statCode: stat,
+		registered: stat === 1 || stat === 5,
+		tac: p[2] || '',
+		ci: p[3] || ''
+	};
 }
 
 /* ^EONS: <mode>,<mccmnc>,"","",0,"<UCS2 hex>" */
@@ -127,23 +134,115 @@ function mtdParseTemp(text) {
 	return Math.round(v) / 10;
 }
 
-function mtdParseCgpaddr(text) {
-	var m = String(text || '').match(/\+CGPADDR:\s*[^\r\n]*?"([^"]+)"/);
-	return m ? m[1] : null;
+function mtdCompressIPv6(groups) {
+	var bestStart = -1, bestLen = 0, start = -1, len = 0;
+	groups.forEach(function (g, i) {
+		if (g === '0') {
+			if (start < 0) start = i;
+			len += 1;
+			if (len > bestLen) { bestLen = len; bestStart = start; }
+		} else {
+			start = -1;
+			len = 0;
+		}
+	});
+	if (bestLen < 2) return groups.join(':');
+	return groups.slice(0, bestStart).join(':') + '::' + groups.slice(bestStart + bestLen).join(':');
 }
 
-/* +CGDCONT: <cid>,"<pdp type>","<apn>",... — prefer a non-IMS APN. */
-function mtdParseApn(text) {
-	var any = null, found = null;
-	String(text || '').split('\n').forEach(function (line) {
-		var m = line.match(/\+CGDCONT:\s*(\d+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/);
-		if (!m) return;
-		var entry = { cid: m[1], type: m[2], apn: m[3] };
-		if (!entry.apn) return;
-		if (!any) any = entry;
-		if (entry.apn !== 'ims' && !found) found = entry;
+function mtdFormatPdpAddress(raw) {
+	var parts = String(raw || '').split('.').map(function (v) { return Number(v); });
+	if (parts.length === 4 && parts.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 255; }))
+		return { address: parts.join('.'), family: 'IPv4' };
+	if (parts.length === 16 && parts.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 255; })) {
+		var groups = [];
+		for (var i = 0; i < 16; i += 2)
+			groups.push(((parts[i] << 8) | parts[i + 1]).toString(16));
+		return { address: mtdCompressIPv6(groups), family: 'IPv6' };
+	}
+	return { address: raw, family: String(raw).indexOf(':') >= 0 ? 'IPv6' : '未知' };
+}
+
+/* AT+CGPADDR 一行可能同时携带 IPv4/IPv6，不能只取第一个引号字段。 */
+function mtdParsePdpAddresses(text) {
+	var out = [];
+	String(text || '').split(/\r?\n/).forEach(function (line) {
+		var cidMatch = line.match(/\+CGPADDR:\s*(\d+)/i);
+		if (!cidMatch) return;
+		var cid = parseInt(cidMatch[1], 10);
+		var re = /"([^"]*)"/g, m;
+		while ((m = re.exec(line)) !== null) {
+			var raw = m[1].trim();
+			if (raw) out.push(Object.assign({ cid: cid }, mtdFormatPdpAddress(raw)));
+		}
 	});
-	return found || any;
+	return out;
+}
+
+function mtdParseCgpaddr(text) {
+	var addrs = mtdParsePdpAddresses(text);
+	var v4 = addrs.filter(function (a) { return a.family === 'IPv4'; })[0];
+	return (v4 || addrs[0] || {}).address || null;
+}
+
+/* IMS/MMS/SUPL 等是模组预留专用承载，不能当作用户主数据 APN。 */
+function mtdIsNonDataApn(apn) {
+	var a = String(apn || '').trim().toLowerCase();
+	if (!a) return false;
+	if (/^(ims|xcap|sos|emergency|mms|supl|dun|fota|cbs|ia)([.\-_]|$)/.test(a)) return true;
+	return /(^|[.\-_])ims([.\-_]|$)/.test(a);
+}
+
+/* +CGDCONT: <cid>,"<pdp type>","<apn>",...；空 APN 也合法，表示由核心网分配。 */
+function mtdParseApn(text) {
+	var picked = null;
+	String(text || '').split(/\r?\n/).forEach(function (line) {
+		var m = line.trim().match(/\+CGDCONT:\s*(\d+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/i);
+		if (!m || mtdIsNonDataApn(m[3])) return;
+		var entry = { cid: m[1], type: m[2], apn: m[3] || '' };
+		if (!picked || (String(picked.cid) !== '1' && entry.cid === '1')) picked = entry;
+	});
+	return picked;
+}
+
+function mtdParseCgreg(text) {
+	var m = String(text || '').match(/\+CGREG:\s*\d+\s*,\s*(\d+)/i);
+	if (!m) return null;
+	var code = parseInt(m[1], 10);
+	var textMap = { 0: '未注册', 1: '已注册（本地）', 2: '搜索中', 3: '被拒绝', 4: '未知', 5: '已注册（漫游）' };
+	return { statCode: code, stat: textMap[code] || ('状态 ' + code), registered: code === 1 || code === 5 };
+}
+
+/* AT^DHCP? 地址字段为小端十六进制 IPv4。 */
+function mtdHexToIP(hex) {
+	var clean = String(hex || '').replace(/"/g, '').trim();
+	if (/^\d{1,3}(\.\d{1,3}){3}$/.test(clean)) return clean;
+	if (!/^[0-9A-Fa-f]+$/.test(clean)) return '';
+	if (clean.length !== 8) clean = ('00000000' + clean).slice(-8);
+	var bytes = [];
+	for (var i = 0; i < 8; i += 2) bytes.push(parseInt(clean.substr(i, 2), 16) || 0);
+	while (bytes.length < 4) bytes.push(0);
+	return bytes.reverse().join('.');
+}
+
+function mtdParseDhcp(text) {
+	var str = mtdAtData(text, '^DHCP');
+	if (!str) return null;
+	var d = str.split(',');
+	if (d.length < 6) return null;
+	return {
+		ipv4: mtdHexToIP(d[0]),
+		gateway: mtdHexToIP(d[2]),
+		dns1: mtdHexToIP(d[4]),
+		dns2: mtdHexToIP(d[5])
+	};
+}
+
+function mtdFmtKbps(kbps) {
+	var v = Number(kbps);
+	if (!isFinite(v) || v <= 0) return '';
+	if (v >= 1000) return (Math.round((v / 1000) * 10) / 10) + ' Mbps';
+	return Math.round(v) + ' Kbps';
 }
 
 function mtdCleanIccid(text) {
@@ -255,6 +354,127 @@ return L.view.extend({
 		row2.appendChild(infoCard);
 		shell.body.appendChild(row2);
 
+		var detailCard = UI.card('网络详情', 'sim', { cls: 'mtd-span-4 mtd-info-card mtd-detail-card' });
+		detailCard.body.innerHTML =
+			'<div class="mtd-detail-tabs" role="tablist" aria-label="网络详情分类">' +
+				'<button class="mtd-detail-tab is-active" type="button" data-tab="net">网络信息</button>' +
+				'<button class="mtd-detail-tab" type="button" data-tab="device">设备信息</button>' +
+				'<button class="mtd-detail-tab" type="button" data-tab="sim">SIM 卡信息</button>' +
+				'<button class="mtd-detail-tab" type="button" data-tab="apn">APN 信息</button>' +
+			'</div>' +
+			'<div class="mtd-detail-body" data-role="detail-body"></div>';
+		shell.body.appendChild(detailCard);
+
+		var detailData = {
+			mode: '', operator: '', reg: '', plmn: '', roaming: '', tacCi: '', temp: '', iface: '',
+			model: '', manufacturer: '', firmware: '', imei: '',
+			simStatus: '', imsi: '', iccid: '', qos: '', subRate: '',
+			apn: '', cid: '', pdpType: '', ipv4: '', ipv6: '', gateway: '', dns: ''
+		};
+		var detailTab = 'net';
+
+		function mtdDetailValue(v) {
+			if (v == null) return '--';
+			var s = String(v).trim();
+			return (!s || s === '0.0.0.0' || s === '读取中...') ? '--' : s;
+		}
+
+		function renderDetail() {
+			var body = detailCard.querySelector('[data-role="detail-body"]');
+			if (!body) return;
+			var d = detailData;
+			function kv(label, value) { return UI.kv(label, mtdDetailValue(value)); }
+			var html = '';
+
+			if (detailTab === 'device') {
+				html =
+					kv('模组型号', d.model) +
+					kv('制造厂商', d.manufacturer) +
+					kv('固件版本', d.firmware) +
+					kv('模组 IMEI', d.imei) +
+					kv('芯片温度', d.temp === '' ? '' : d.temp + ' ℃') +
+					kv('数据通信接口', d.iface);
+			} else if (detailTab === 'sim') {
+				html =
+					kv('SIM 卡状态', d.simStatus) +
+					kv('运营商代码 (PLMN)', d.plmn) +
+					kv('网络注册与漫游', d.roaming) +
+					kv('签约速率', d.subRate) +
+					kv('QoS 等级 (5QI/QCI)', d.qos) +
+					kv('IMSI', d.imsi) +
+					kv('ICCID', d.iccid);
+			} else if (detailTab === 'apn') {
+				html =
+					kv('APN 接入点', d.apn === '' ? '默认（核心网自动分配）' : d.apn) +
+					kv('数据通道 (CID)', d.cid === '' ? '' : 'CID ' + d.cid) +
+					kv('协议类型', d.pdpType) +
+					kv('本机 IPv4', d.ipv4) +
+					kv('本机 IPv6', d.ipv6) +
+					kv('网关地址', d.gateway) +
+					kv('DNS 服务器', d.dns);
+			} else {
+				html =
+					kv('网络制式', d.mode) +
+					kv('运营商', d.operator) +
+					kv('注册状态', d.reg) +
+					kv('PLMN / 漫游', [d.plmn, d.roaming].filter(Boolean).join(' · ')) +
+					kv('TAC / CI', d.tacCi) +
+					kv('芯片温度', d.temp === '' ? '' : d.temp + ' ℃') +
+					kv('数据通信接口', d.iface) +
+					kv('IPv4 / IPv6', [d.ipv4, d.ipv6].filter(Boolean).join(' / '));
+			}
+
+			body.innerHTML = '<div class="mtd-detail-grid">' + html + '</div>';
+			var tabs = detailCard.querySelectorAll('.mtd-detail-tab');
+			for (var i = 0; i < tabs.length; i++)
+				tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-tab') === detailTab);
+		}
+
+		detailCard.querySelector('.mtd-detail-tabs').addEventListener('click', function (ev) {
+			var btn = ev.target && ev.target.closest ? ev.target.closest('.mtd-detail-tab') : null;
+			if (!btn) return;
+			detailTab = btn.getAttribute('data-tab') || 'net';
+			renderDetail();
+		});
+
+		function mtdBatchText(batch, cmd) {
+			var items = (batch && batch.items) || [];
+			for (var i = 0; i < items.length; i++) {
+				if (String(items[i].cmd || '').toUpperCase() === String(cmd).toUpperCase())
+					return mtdFirstData(items[i]);
+			}
+			return '';
+		}
+
+		/* 签约速率只查询数据承载 CID；DSAMBR 优先，C5GQOSRDP Session-AMBR 兜底。 */
+		function loadContract(cid) {
+			var dataCid = parseInt(cid || '1', 10);
+			if (!isFinite(dataCid) || dataCid <= 0) dataCid = 1;
+			return API.batch(['AT^DSAMBR=' + dataCid, 'AT+C5GQOSRDP=' + dataCid])
+				.then(function (batch) {
+					var P = window.Parse;
+					var ds = P && P.parseDsambr ? P.parseDsambr(mtdBatchText(batch, 'AT^DSAMBR=' + dataCid)) : null;
+					var q = P && P.parseC5gQosRdp ? P.parseC5gQosRdp(mtdBatchText(batch, 'AT+C5GQOSRDP=' + dataCid)) : null;
+
+					if (ds && ds.cid === dataCid && (ds.dlAmbr || ds.ulAmbr)) {
+						var dl = mtdFmtKbps(ds.dlAmbr), ul = mtdFmtKbps(ds.ulAmbr);
+						detailData.subRate = (ul || dl) ? ('↑ ' + (ul || '--') + ' / ↓ ' + (dl || '--')) : '';
+					}
+
+					if (q && q.cid === dataCid) {
+						detailData.qos = (q.qci != null && q.qci !== 0) ? String(q.qci) : '';
+						if (!detailData.subRate && (q.ambrDl || q.ambrUl)) {
+							var qDl = mtdFmtKbps(q.ambrDl), qUl = mtdFmtKbps(q.ambrUl);
+							detailData.subRate = (qUl || qDl) ? ('↑ ' + (qUl || '--') + ' / ↓ ' + (qDl || '--')) : '';
+						}
+					}
+				})
+				.catch(function () { /* 首轮失败保持“未上报”，下轮只读查询自动重试 */ })
+				.then(function () { renderDetail(); });
+		}
+
+		renderDetail();
+
 		/* ---------------- state & polling ---------------- */
 		var rxHistory = [];
 		var txHistory = [];
@@ -337,7 +557,8 @@ return L.view.extend({
 
 		function refreshDevice() {
 			var CMDS = ['ATI', 'AT^HCSQ?', 'AT^HFREQINFO?', 'AT+C5GREG?', 'AT+CPIN?',
-				'AT^ICCID?', 'AT^EONS=2', 'AT^CHIPTEMP?', 'AT+CGDCONT?', 'AT+CGPADDR'];
+				'AT^ICCID?', 'AT^EONS=2', 'AT^CHIPTEMP?', 'AT+CGDCONT?', 'AT+CGPADDR',
+				'AT+CIMI', 'AT+CGSN', 'AT+CGMR', 'AT+CGREG?', 'AT^DHCP?'];
 			return Promise.all([
 				API.batch(CMDS).catch(function () { return null; }),
 				API.usb().catch(function () { return null; })
@@ -356,9 +577,85 @@ return L.view.extend({
 				var eons = mtdParseEons(map['AT^EONS=2']);
 				var operator = eons ? (eons.name ? eons.name + (eons.code ? ' (' + eons.code + ')' : '') : eons.code) : '';
 				var temp = mtdParseTemp(map['AT^CHIPTEMP?']);
+				var cgreg = mtdParseCgreg(map['AT+CGREG?']);
 				var apnEntry = mtdParseApn(map['AT+CGDCONT?']);
-				var apn = apnEntry ? (apnEntry.apn + ' · ' + apnEntry.type + ' (CID ' + apnEntry.cid + ')') : '';
-				var ip = mtdParseCgpaddr(map['AT+CGPADDR']);
+				var pdpAddrs = mtdParsePdpAddresses(map['AT+CGPADDR']);
+				var dataAddrs = apnEntry
+					? pdpAddrs.filter(function (a) { return String(a.cid) === String(apnEntry.cid); })
+					: [];
+				if (!dataAddrs.length) dataAddrs = pdpAddrs;
+				var pdpV4 = dataAddrs.filter(function (a) { return a.family === 'IPv4'; })[0];
+				var pdpV6 = dataAddrs.filter(function (a) { return a.family === 'IPv6'; })[0];
+				var dhcp = mtdParseDhcp(map['AT^DHCP?']);
+				var ipv4 = (dhcp && dhcp.ipv4) || (pdpV4 && pdpV4.address) || '';
+				var ipv6 = (pdpV6 && pdpV6.address) || '';
+				var dnsList = dhcp ? [dhcp.dns1, dhcp.dns2].filter(function (v) {
+					return v && v !== '0.0.0.0';
+				}) : [];
+
+				var atiManufacturer = (ati.match(/Manufacturer:\s*([^\r\n]+)/i) || [])[1];
+				var atiRevision = (ati.match(/Revision:\s*([^\r\n]+)/i) || [])[1];
+				var cgsn = String(map['AT+CGSN'] || '').match(/\b(\d{14,16})\b/);
+				var imsiMatch = String(map['AT+CIMI'] || '').match(/\b(\d{14,16})\b/);
+				var cgmrLines = String(map['AT+CGMR'] || '').split(/\r?\n/);
+				var firmware = (atiRevision || '').trim();
+				if (!firmware) {
+					for (var fi = 0; fi < cgmrLines.length; fi++) {
+						var fwLine = cgmrLines[fi].trim();
+						if (fwLine && fwLine !== 'OK' && fwLine.indexOf('ERROR') === -1) {
+							firmware = fwLine;
+							break;
+						}
+					}
+				}
+				var imei = ((ati.match(/IMEI:\s*([0-9A-Za-z]+)/i) || [])[1] || (cgsn ? cgsn[1] : '') || '').trim();
+				var imsi = imsiMatch ? imsiMatch[1] : '';
+				var plmnCode = eons && eons.code ? String(eons.code) : '';
+				var plmn = /^\d{5,6}$/.test(plmnCode) ? plmnCode.slice(0, 3) + ' ' + plmnCode.slice(3) : plmnCode;
+				var roaming = '';
+				if (reg && reg.statCode === 5) roaming = '已漫游';
+				else if ((reg && reg.registered) || (cgreg && cgreg.registered)) roaming = '非漫游（本地网络）';
+				else if (cgreg && cgreg.statCode === 5) roaming = '已漫游';
+				else if (cgreg && cgreg.registered) roaming = '非漫游（本地网络）';
+
+				var pdpType = apnEntry ? String(apnEntry.type || '').toUpperCase() : '';
+				if (pdpType === 'IPV4V6') pdpType = 'IPv4 / IPv6 双栈';
+				else if (pdpType === 'IP') pdpType = '仅 IPv4';
+				else if (pdpType === 'IPV6') pdpType = '仅 IPv6';
+
+				var cpinCode = (cpin.match(/\+CPIN:\s*([^\r\n]+)/i) || [])[1] || cpin;
+				var simStatus = /READY/i.test(cpinCode) ? '正常 (READY)' : String(cpinCode || '').trim();
+				var ifaceText = statusCard.querySelector('[data-role="iface"]').textContent;
+
+				detailData.mode = mode || '';
+				detailData.operator = operator || '';
+				detailData.reg = reg ? reg.stat : (cgreg ? cgreg.stat : '');
+				detailData.plmn = plmn;
+				detailData.roaming = roaming;
+				detailData.tacCi = reg ? ((reg.tac || '') + ' / ' + (reg.ci || '')) : '';
+				detailData.temp = temp == null ? '' : temp;
+				detailData.iface = ifaceText && ifaceText !== '--' ? ifaceText : '';
+				detailData.model = model || '';
+				detailData.manufacturer = (atiManufacturer || '').trim();
+				detailData.firmware = firmware || '';
+				detailData.imei = imei;
+				detailData.simStatus = simStatus;
+				detailData.imsi = imsi;
+				detailData.iccid = iccid;
+				detailData.apn = apnEntry ? (apnEntry.apn || '') : '';
+				detailData.cid = apnEntry ? apnEntry.cid : '';
+				detailData.pdpType = pdpType;
+				detailData.ipv4 = ipv4 || '';
+				detailData.ipv6 = ipv6 || '';
+				detailData.gateway = dhcp && dhcp.gateway && dhcp.gateway !== '0.0.0.0' ? dhcp.gateway : '';
+				detailData.dns = dnsList.join(' / ');
+				renderDetail();
+				loadContract(apnEntry ? apnEntry.cid : '1');
+
+				var apn = apnEntry
+					? ((apnEntry.apn || '默认（核心网分配）') + ' · ' + apnEntry.type + ' (CID ' + apnEntry.cid + ')')
+					: '';
+				var ip = ipv4 || mtdParseCgpaddr(map['AT+CGPADDR']);
 
 				var modelMatch = ati.match(/^Model:\s*(.+)$/im);
 				var model = modelMatch ? modelMatch[1].trim() : (ati.split(/\r?\n/)[0] || 'MT5700M');
@@ -368,6 +665,9 @@ return L.view.extend({
 				var sim = ready ? 'READY' : (cpin.replace(/^\+CPIN:\s*/i, '') || '--');
 				var speed = (usb.success !== false && usb.speed_mbps) ? String(usb.speed_mbps) : '--';
 				var mainCarrier = carriers.length ? carriers[0] : null;
+				detailData.mode = mode || '';
+				detailData.model = model || '';
+				renderDetail();
 
 				statusCard.querySelector('[data-role="mode"]').textContent = mode;
 				statusCard.querySelector('[data-role="headline"]').textContent = model || 'MT5700M';
