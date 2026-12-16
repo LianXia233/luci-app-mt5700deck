@@ -1,8 +1,10 @@
 # luci-app-mt5700deck
 
-面向 **MT5700M-CN** 5G 模组的独立 LuCI 控制台前端。它在 `luci-app-mt5700` 已有 RPC 后端之上提供现代化、响应式的管理界面，覆盖状态监控、短信、AT 终端、拨号与射频配置、运行日志和 FOTA 升级，不重复实现后端服务。
+面向 **MT5700M-CN** 5G 模组的独立 LuCI 控制台前端。它在 [`luci-app-mt5700`](https://github.com/LianXia233/luci-app-mt5700) 已有 RPC 后端之上提供现代化、响应式的管理界面，覆盖状态监控、短信、AT 终端、拨号与射频配置、运行日志和 FOTA 升级，不重复实现后端服务。
 
-> 本插件只提供 LuCI 前端代码与权限声明；`mt5700d` 服务、rpcd ucode 对象和模组控制逻辑仍由 `luci-app-mt5700` 提供。
+> **搭配后端**：[`LianXia233/luci-app-mt5700`](https://github.com/LianXia233/luci-app-mt5700)
+>
+> 本插件只提供 LuCI 前端代码与权限声明；`mt5700d` 服务、rpcd ucode 对象和模组控制逻辑仍由该后端仓库提供。
 
 ![MT5700 控制台状态总览预览图](docs/images/status-overview.png)
 
@@ -73,6 +75,8 @@
 
 ## 后端对接与权限
 
+搭配后端仓库：[`https://github.com/LianXia233/luci-app-mt5700`](https://github.com/LianXia233/luci-app-mt5700)。部署或升级前建议先确认两端版本与 rpcd 方法集合匹配；`luci-app-mt5700` 提供 `mt5700` / `mt5700d` 对象与 `mt5700d` 服务，本插件只发起调用并声明权限。
+
 所有页面通过 LuCI rpcd 桥接调用既有对象；ACL 文件位于 `root/usr/share/rpcd/acl.d/luci-app-mt5700deck.json`。
 
 - **模组 RPC**：`mt5700.at` / `batch` / `events` / `netrate` / `usage` / `usage_ctl` / `logs` / `usb` / `sms`、`notify_test`、QQ 绑定与二维码相关方法。
@@ -87,7 +91,7 @@
 运行环境需要：
 
 - OpenWrt 25.12.x（`apk` 包管理器）；
-- 已安装并配置 `luci-app-mt5700` 后端与 `mt5700d` 服务；
+- 已安装并配置搭配后端 [`luci-app-mt5700`](https://github.com/LianXia233/luci-app-mt5700) 与 `mt5700d` 服务；
 - 固件自带 `luci-base`、`rpcd` 与 LuCI 运行框架。
 
 从 [滚动 Release](https://github.com/LianXia233/luci-app-mt5700deck/releases/tag/latest-aarch64_cortex-a53) 下载主包与中文语言包后安装：
@@ -110,7 +114,7 @@ apk add --allow-untrusted \
 make package/luci-app-mt5700deck/compile V=s
 ```
 
-本包为纯 LuCI 前端包，`PKGARCH` 为 `all`，运行时依赖由 `luci-app-mt5700` 提供。CI 使用 Cortex-A53 SDK 仅是为了生成与目标固件一致的 APK 依赖元数据。
+本包为纯 LuCI 前端包，`PKGARCH` 为 `all`，运行时依赖由 [`luci-app-mt5700`](https://github.com/LianXia233/luci-app-mt5700) 提供。CI 使用 Cortex-A53 SDK 仅是为了生成与目标固件一致的 APK 依赖元数据。
 
 ## GitHub Actions 云构建
 
@@ -158,7 +162,7 @@ luci-app-mt5700deck/
 node tests/mt5700deck-static-test.js
 ```
 
-当前基线：**209 checks passed**。测试覆盖命名空间隔离、菜单/ACL/JS 语法、设计令牌与关键帧、响应式断点、状态卡花形对齐与底部安全间距、AT 工具栏、日志筛选与布局、统一控件、翻译文件一致性、README 预览资源以及 CI 工作流版本约束。
+当前基线：**210 checks passed**。测试覆盖命名空间隔离、菜单/ACL/JS 语法、设计令牌与关键帧、响应式断点、状态卡花形对齐与底部安全间距、AT 工具栏、日志筛选与布局、统一控件、翻译文件一致性、README 预览资源、搭配后端链接以及 CI 工作流版本约束。
 
 ### JS 语法检查
 
