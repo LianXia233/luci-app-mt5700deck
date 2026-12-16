@@ -117,7 +117,15 @@ ok(/\.mt-imei-code[\s\S]*overflow-wrap: anywhere/.test(css), 'long IMEI and IPv6
 ok(/\.at-autorefresh input\[type="checkbox"\][\s\S]*width: 46px/.test(css), 'auto-refresh setting checkbox must use the unified switch geometry');
 const uiJsForNav = read('htdocs/luci-static/resources/mt5700deck/ui.js');
 ok((uiJsForNav.match(/\{ id: '/g) || []).length >= 10, 'deck has enough mobile destinations to require a scrollable nav');
-ok(/MTD_UI_VERSION = '1\.0\.3'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+ok(/MTD_UI_VERSION = '1\.0\.4'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+ok(!/\.mtd-status-inner \.mtd-signal-orb\s*\{\s*display:\s*none/.test(css), 'mobile status flower signal badge must remain visible');
+ok(/@media \(max-width: 859px\)[\s\S]*?\.mtd-status-card \.mtd-signal-orb[\s\S]*?display:\s*grid/.test(css), 'mobile flower signal badge must be compactly repositioned');
+ok(/\.mtd-shell \.mtd-main[\s\S]*?padding-bottom:\s*calc\(116px/.test(css), 'mobile page bottom space must clear the floating navigation');
+ok(/\.mtd-shell \.mt5700-logtoolbar[\s\S]*?border-radius:\s*18px/.test(css), 'log toolbar must use a grouped card layout');
+ok(/@media \(max-width: 859px\)[\s\S]*?\.mtd-shell \.mt5700-loglist[\s\S]*?max-height:\s*none/.test(css), 'mobile log list should use natural page scrolling instead of a nested short scroll box');
+ok(/@media \(min-width: 1101px\)[\s\S]*?\.mtd-shell \.mt5700-logtoolbar[\s\S]*?display:\s*grid/.test(css), 'wide log toolbar must use a dense aligned grid');
+ok(/\.mtd-shell \.mt5700-logpanel-hint[\s\S]*?overflow-wrap:\s*anywhere/.test(css), 'long log panel hints must wrap instead of clipping');
+ok(/@media \(max-width: 480px\)[\s\S]*?\.mtd-shell \.mt5700-logtoolbar[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)/.test(css), 'narrow log toolbar controls must stack in one column');
 
 const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
 [

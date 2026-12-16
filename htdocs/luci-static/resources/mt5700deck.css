@@ -11796,7 +11796,6 @@ a.mtd-round-action.mtd-back-luci:hover { filter: brightness(1.05); }
 @media (max-width: 640px) {
   .mtd-status-inner { gap: 12px; display: block; }
   .mtd-status-main { padding-right: 0 !important; }
-  .mtd-status-inner .mtd-signal-orb { display: none; }
   .mtd-hero-id-row { gap: 11px !important; margin: 12px 0 !important; }
   .mtd-hero-id-row .mtd-country-badge { width: 48px; height: 48px; flex-basis: 48px; }
   .mtd-hero-operator { white-space: normal; }
@@ -12297,4 +12296,296 @@ html .mtd-shell .at-autorefresh input[type="checkbox"]:focus-visible {
   }
   .mtd-nav-slider { width: 64px; }
   .mtd-nav-label { font-size: 10px; }
+}
+
+/* ==========================================================================
+   状态花形信号标识与底部导航安全距离
+   ========================================================================== */
+@media (max-width: 859px) {
+  .mtd-shell .mtd-main {
+    padding-bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+  }
+  .mtd-shell .mtd-dashboard { gap: 14px; }
+  .mtd-status-card .mtd-status-inner { padding-bottom: 2px; }
+
+  /* 手机端不删除右侧花形信号球，只缩小并固定到型号信息右侧留白区。 */
+  .mtd-status-card .mtd-signal-orb {
+    display: grid !important;
+    position: absolute;
+    top: 58px;
+    right: 14px;
+    width: 84px !important;
+    height: 84px !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    z-index: 2;
+  }
+  .mtd-status-card .mtd-hero-id-row {
+    min-height: 84px;
+    padding-right: 92px;
+  }
+  .mtd-status-card .mtd-hero-operator {
+    max-width: calc(100% - 92px);
+  }
+  .mtd-status-card .mtd-signal-value { font-size: 17px; }
+  .mtd-status-card .mtd-signal-bars { height: 9px; }
+  .mtd-status-card .mtd-signal-bars i:nth-child(5) { height: 10px; }
+}
+
+@media (max-width: 480px) {
+  .mtd-shell .mtd-main {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+  .mtd-status-card .mtd-signal-orb {
+    top: 62px;
+    right: 10px;
+    width: 68px !important;
+    height: 68px !important;
+  }
+  .mtd-status-card .mtd-hero-id-row {
+    min-height: 70px;
+    padding-right: 76px;
+  }
+  .mtd-status-card .mtd-hero-operator { max-width: calc(100% - 76px); }
+  .mtd-status-card .mtd-signal-value { font-size: 14px; }
+  .mtd-status-card .mtd-signal-unit { font-size: 8px; }
+  .mtd-status-card .mtd-signal-bars { gap: 1.5px; margin-bottom: 0; }
+  .mtd-status-card .mtd-signal-bars i { width: 2.5px; }
+}
+
+/* ==========================================================================
+   运行日志：桌面端信息密度与移动端卡片化阅读
+   ========================================================================== */
+.mtd-shell .mt5700-logtabs {
+  display: inline-flex !important;
+  margin-bottom: 14px !important;
+  padding: 4px !important;
+  background: var(--mtd-tile) !important;
+  border: 1px solid var(--mtd-line) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.mtd-shell .mt5700-logtab {
+  min-width: 104px;
+  border-radius: 999px !important;
+  color: var(--mtd-muted) !important;
+}
+.mtd-shell .mt5700-logtab.active {
+  background: var(--mtd-primary) !important;
+  box-shadow: 0 5px 14px var(--mtd-primary-soft) !important;
+}
+
+.mtd-shell .mt5700-logcatbar {
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: var(--mtd-card);
+  border: 1px solid var(--mtd-line);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(23, 24, 28, 0.05);
+}
+.mtd-shell .mt5700-logcatgroup { gap: 12px; }
+.mtd-shell .mt5700-logcatgroup-label {
+  min-width: 68px;
+  padding-top: 7px;
+}
+.mtd-shell .mt5700-logcatbtn {
+  border-radius: 999px;
+  background: var(--mtd-tile);
+  border-color: transparent;
+}
+.mtd-shell .mt5700-logcatbtn:hover { background: var(--mtd-primary-soft); }
+.mtd-shell .mt5700-logcatbtn.active { background: var(--mtd-primary); }
+
+.mtd-shell .mt5700-logtoolbar {
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px !important;
+  padding: 12px;
+  background: var(--mtd-card);
+  border: 1px solid var(--mtd-line);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(23, 24, 28, 0.05);
+}
+.mtd-shell .mt5700-logsearch { flex: 1 1 280px; }
+.mtd-shell .mt5700-logselect { flex: 0 1 142px; min-width: 120px; }
+.mtd-shell .mt5700-logselect select { width: 100%; }
+.mtd-shell .mt5700-logbtn {
+  min-height: 38px;
+  border-radius: 999px !important;
+  white-space: nowrap;
+}
+.mtd-shell .mt5700-logauto,
+.mtd-shell .mt5700-logerrwrn {
+  min-height: 38px;
+  border-radius: 999px !important;
+}
+
+.mtd-shell .mt5700-logpanel {
+  background: var(--mtd-card) !important;
+  border: 1px solid var(--mtd-line) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 10px 30px rgba(23, 24, 28, 0.07) !important;
+}
+.mtd-shell .mt5700-logpanel-hint {
+  align-items: flex-start;
+  padding: 10px 16px;
+  background: var(--mtd-primary-soft) !important;
+  border-bottom: 1px solid var(--mtd-line) !important;
+  color: var(--mtd-muted) !important;
+  overflow-wrap: anywhere;
+}
+.mtd-shell .mt5700-logpanel-hint::before { margin-top: 1px; }
+.mtd-shell .mt5700-loglist {
+  max-height: min(64vh, 760px);
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+.mtd-shell .mt5700-logrow {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom-color: var(--mtd-line);
+}
+.mtd-shell .mt5700-logrow:nth-child(even) {
+  background: color-mix(in srgb, var(--mtd-text) 2.4%, transparent) !important;
+}
+.mtd-shell .mt5700-logrow:hover { background: var(--mtd-tile) !important; }
+.mtd-shell .mt5700-logtime {
+  min-width: 78px;
+  padding-top: 2px;
+  color: var(--mtd-muted);
+}
+.mtd-shell .mt5700-loglv,
+.mtd-shell .mt5700-logcat,
+.mtd-shell .mt5700-logdir,
+.mtd-shell .mt5700-logsrc { margin-top: 1px; }
+.mtd-shell .mt5700-logmsg {
+  color: var(--mtd-text);
+  min-width: 0;
+}
+.mtd-shell .mt5700-logpurpose {
+  display: block;
+  margin-top: 3px;
+  color: var(--mtd-muted);
+}
+.mtd-shell .mt5700-logfooter {
+  padding: 10px 16px;
+  background: var(--mtd-tile) !important;
+  border-top: 1px solid var(--mtd-line) !important;
+  color: var(--mtd-muted) !important;
+}
+.mtd-shell .mt5700-logactions {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--mtd-line);
+}
+.mtd-shell .mt5700-logempty { padding: 54px 20px; }
+.mtd-shell .mt5700-logempty-title { color: var(--mtd-text); }
+.mtd-shell .mt5700-logempty-desc { color: var(--mtd-muted); }
+
+@media (min-width: 1101px) {
+  .mtd-shell .mt5700-logtoolbar {
+    display: grid !important;
+    grid-template-columns:
+      minmax(240px, 1.45fr)
+      repeat(3, minmax(126px, 0.72fr))
+      minmax(118px, auto)
+      minmax(104px, auto)
+      auto auto;
+    align-items: center;
+  }
+  .mtd-shell .mt5700-logsearch,
+  .mtd-shell .mt5700-logselect,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logbtn,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logauto,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logerrwrn {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .mtd-shell .mt5700-logtoolbar {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mtd-shell .mt5700-logsearch { grid-column: 1 / -1; }
+  .mtd-shell .mt5700-logselect { min-width: 0; width: 100%; }
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logbtn,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logauto,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logerrwrn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 640px) {
+  .mtd-shell .mt5700-logtoolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mtd-shell .mt5700-logsearch,
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logselect { grid-column: 1 / -1; }
+}
+
+@media (max-width: 859px) {
+  .mtd-shell .mt5700-logtabs {
+    display: flex !important;
+    width: 100%;
+  }
+  .mtd-shell .mt5700-logtab { flex: 1 1 0; min-width: 0; padding: 9px 8px !important; }
+
+  .mtd-shell .mt5700-logcatbar { padding: 10px; border-radius: 16px; }
+  .mtd-shell .mt5700-logcatgroup { flex-direction: column; align-items: stretch; gap: 5px; }
+  .mtd-shell .mt5700-logcatgroup-label { min-width: 0; padding-top: 0; }
+  .mtd-shell .mt5700-logcatrow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 3px;
+  }
+  .mtd-shell .mt5700-logcatrow::-webkit-scrollbar { display: none; }
+  .mtd-shell .mt5700-logcatrow > .mt5700-logcatbtn { flex: 0 0 auto; }
+
+  .mtd-shell .mt5700-logtoolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+    border-radius: 16px;
+  }
+  .mtd-shell .mt5700-logsearch { grid-column: 1 / -1; }
+
+  /* 手机上让整页自然滚动，避免日志列表内部再套一层 58vh 滚动区域。 */
+  .mtd-shell .mt5700-loglist {
+    max-height: none;
+    overflow: visible;
+    font-size: 12px;
+  }
+  .mtd-shell .mt5700-logrow {
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    padding: 12px 13px;
+  }
+  .mtd-shell .mt5700-logtime { min-width: 0; padding-top: 1px; }
+  .mtd-shell .mt5700-logmsg {
+    flex: 1 1 100%;
+    margin-top: 3px;
+  }
+  .mtd-shell .mt5700-logsrc { margin-left: auto; }
+  .mtd-shell .mt5700-logmsg-clamped { max-height: calc(3 * 1.62em); }
+  .mtd-shell .mt5700-logfooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mtd-shell .mt5700-logfooter-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .mtd-shell .mt5700-logactions .mt5700-logbtn { width: 100%; }
+}
+
+@media (max-width: 640px) {
+  .mtd-shell .mt5700-logtoolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mtd-shell .mt5700-logtoolbar > .mt5700-logselect { grid-column: 1 / -1; }
+}
+
+@media (max-width: 480px) {
+  .mtd-shell .mt5700-logtoolbar { grid-template-columns: minmax(0, 1fr); }
+  .mtd-shell .mt5700-logtoolbar > * { grid-column: 1 / -1; }
+  .mtd-shell .mt5700-logfooter-actions { justify-content: stretch; }
+  .mtd-shell .mt5700-logfooter-actions .mt5700-logscroll-btn { flex: 1; }
 }
