@@ -1,92 +1,193 @@
 # luci-app-mt5700deck
 
-独立的 LuCI 前端插件，提供卡片圆角、柔和阴影、导航轨、渐变强调色、入场/脉冲/绘制动画与手机底部导航等现代化界面效果。
+面向 **MT5700M-CN** 5G 模组的独立 LuCI 控制台前端。它在 `luci-app-mt5700` 已有 RPC 后端之上提供现代化、响应式的管理界面，覆盖状态监控、短信、AT 终端、拨号与射频配置、运行日志和 FOTA 升级，不重复实现后端服务。
 
-## 命名与隔离
+> 本插件只提供 LuCI 前端代码与权限声明；`mt5700d` 服务、rpcd ucode 对象和模组控制逻辑仍由 `luci-app-mt5700` 提供。
+
+![MT5700 控制台状态总览预览图](docs/images/status-overview.png)
+
+*状态总览桌面端预览：模组状态、大小花形信号标识、实时速率、流量统计与模组信息：截图中的 ICCID/IMEI 等敏感字段已遮挡。*
+
+## 功能概览
+
+- **12 个完整页面**：状态总览、短信中心、AT 终端、拨号设置、网络设置、模组设置、网络扫描、定时任务、运行日志、短信设置、服务设置、固件升级。
+- **独立命名空间**：包名 `luci-app-mt5700deck`，菜单 `admin/mt5700deck/*`，JS 模块 `mt5700deck/*`，CSS 前缀 `mtd-`，不会覆盖现有 `mt5700` / `mt5700d` 页面与样式。
+- **桌面与移动端双布局**：桌面端使用可折叠侧边导航轨，窄屏切换为悬浮底部胶囊导航；卡片、工具栏、表单、表格和操作条会按可用宽度重新排列，而不是等比缩小。
+- **统一设计系统**：圆角卡片、蓝色主色、柔和阴影、动态状态脉冲、速率曲线、花形信号标识、亮/暗主题变量和 `prefers-reduced-motion` 降级。
+- **真实后端对接**：通过 LuCI rpcd 调用 `mt5700` / `mt5700d`、UCI、服务与文件接口，复用现有短信、日志、锁频、FOTA 等后端事务能力。
+- **自动构建发布**：GitHub Actions 使用 OpenWrt 25.12.5 Cortex-A53 SDK 构建 APK，并维护唯一滚动 Release。
+
+## 页面说明
+
+| 页面 | 主要能力 | 后端/指令侧依托 |
+| :--- | :--- | :--- |
+| **状态总览** | 模组型号、ICCID、运营商、RSRP/SINR、主小区频段、SIM 状态、采样时间与数据接口；上下行实时速率曲线、流量统计；网络详情包含网络、设备、SIM、APN 页签 | `mt5700.batch`、`netrate`、`usage`、`usage_ctl`；`CIMI/CGSN/CGMR/CGREG/DHCP/CGPADDR/CGDCONT/DSAMBR/C5GQOSRDP` 等只读指令 |
+| **短信中心** | 按号码聚合会话、长短信合并、搜索、新会话/回复、发送与删除；移动端切换会话列表与聊天视图 | `mt5700.sms` |
+| **AT 终端** | 9 条高频只读快捷指令、按手册章节分组的命令库、筛选、历史命令上下键、结构化终端结果；写操作与危险命令二次确认 | `mt5700.at` |
+| **拨号设置** | 自动拨号开关、APN 与常用预设、拨号方式、USB/网口模式、后路由、DMZ、PDP 上下文增删改与激活 | `mt5700d` 拨号配置与 AT 命令 |
+| **网络设置** | LTE/NR 锁频、邻区扫描（MONNC）、5G 选项、网络拒绝原因；锁频应用会切换飞行模式使配置生效 | AT 锁频、`C5GOPTION`、`^REJINFO` |
+| **模组设置** | 设备信息与 IMEI 修改、SIM 槽位/热插拔/PIN、飞行模式、NR/LTE 载波聚合、VoNR、DSS、网卡速率、电源管理、系统配置、温度保护和重置 | 对应 MT5700 AT 指令 |
+| **网络扫描** | 按 RAT/PLMN/频段/频点/PCI/子载波间隔筛选，异步接收扫频进度与结果，结果可一键转为锁频配置；离开页面会收掉本页发起的扫描 | `cellscan` 事件与扫频指令 |
+| **定时任务** | 夜间/日间两套锁频计划，配置检测间隔、无服务超时、解锁下发和飞行模式切换，支持启停与下次切换状态 | `AT+SCHED` 与 UCI 持久化 |
+| **运行日志** | 后端内存缓冲、插件日志文件和 syslog 三路合并；21 个类别分组筛选、关键词高亮、级别/来源过滤、长消息折叠、通知记录、导出与清空 | `mt5700.logs`、日志文件与 syslog |
+| **短信设置** | IMS 与短信服务开关、短信中心号码、存储位置及用量、清空短信、USSD 查询 | `AT^IMSSWITCH`、`AT+CSCA`、`AT+CPMS`、`AT+CUSD` |
+| **服务设置** | 四张配置模块卡片：调制解调器连接、网络与界面、通知与推送、推送文案；PC 右侧抽屉/移动端底部面板，未保存保护和保存后重启后端 | UCI `mt5700d`、`service.*`、`rc.init` |
+| **固件升级** | FOTA 版本查询、下载进度、断点续传、取消下载、下载完成后确认升级；页面重载后恢复挂起或可升级状态 | `AT^FOTAMODE`、`AT^FOTAOEMDL`、`AT^FOTASTATE`、`AT^FWUP` |
+
+## 界面与响应式设计
+
+### 桌面端
+
+- 左侧固定可折叠导航轨（展开 `164px`，折叠 `68px`），折叠状态写入浏览器 `localStorage`。
+- 顶部显示页面标题、说明与实时状态指示；主区域采用卡片网格组织状态、速率、流量和模组信息。
+- 服务设置等复杂表单在宽屏使用右侧抽屉，避免整页跳转和上下文丢失。
+
+### 移动端与高分屏手机
+
+- `859px` 以下切换为底部悬浮胶囊导航，12 个导航项支持横向滑动，不再裁切最后一个入口。
+- 状态卡在大屏显示右侧花形信号球；窄屏下保留花形并缩放到型号信息行右侧，与左侧 NR 花形垂直居中同轴，不删除装饰也不遮挡 ICCID/运营商。
+- `859px` 以下将原有双列卡片降为单列，AT 工具栏改为“输入框独占一行 + 发送/清空等宽”，设置页操作按钮纵向铺满。
+- 长 IMEI、IPv6、规格值和表格单元格允许换行或横向滚动；动态视口与底部安全区使用 `env(safe-area-inset-bottom)`。
+- 主内容底部预留 `108–116px + 安全区`，保证最后一张卡片和操作区完整位于浮动导航上方。
+- 日志页移动端取消嵌套滚动框，改为整页自然滚动；分类栏横向滑动，筛选工具栏按 `1100px / 859px / 640px / 480px` 逐级降列。
+
+### 视觉系统
+
+- **设计令牌**：`--mtd-primary: #2f7cf6`，`22px / 16px / 999px` 圆角，亮/暗双主题 Surface 色阶，统一 `cubic-bezier(.22,.61,.36,1)` 缓动。
+- **组件状态**：统一 46×27 蓝色拨杆开关、胶囊按钮、分段控件、Toast、确认对话框、骨架屏和空状态。
+- **动效**：`rise` 入场、实时脉冲、ECG 扫线、花形旋转、速率描线、雷达扫描与按压涟漪；在 `prefers-reduced-motion: reduce` 下关闭动画。
+- **可访问性**：保留真实按钮/表单语义、键盘操作、可见焦点、`aria-label` 和状态文本，不只依赖颜色传达状态。
+
+## 命名空间与隔离
 
 | 项目 | 本插件 | 说明 |
 | :--- | :--- | :--- |
-| 包名 | `luci-app-mt5700deck` | 区别于现有 `luci-app-mt5700` |
+| 包名 | `luci-app-mt5700deck` | 区别于 `luci-app-mt5700` |
 | 菜单 | `admin/mt5700deck/*` | 区别于现有 `admin/modem/5g/*` |
 | JS 模块 | `mt5700deck/*` | 区别于现有 `mt5700d/*` |
-| CSS 前缀 | `mtd-`、变量 `--mtd-*` | 区别于现有 `mt5700-*`；样式全部限定在 `.mtd-shell` 内 |
+| CSS 前缀 | `mtd-`、变量 `--mtd-*` | 区别于现有 `mt5700-*`；样式限定在 `.mtd-shell` 内 |
 | 全局对象 | `Mt5700DeckAPI` / `Mt5700DeckUI` / `Mt5700DeckCompat` | 不覆盖现有 `Mt5700*` 全局 |
 | API 常量 | `MTD_*` | 插件自有常量前缀 |
 
-后端 RPC 对象名 `mt5700`、UCI 配置 `mt5700d`、服务名 `mt5700d` 属于**既有后端契约**，仅作为字面量复用，不属于插件命名空间。
+后端 RPC 对象名 `mt5700` / `mt5700d`、UCI 配置 `mt5700d` 和服务名 `mt5700d` 属于既有后端契约，仅作为字面量复用。
 
-## 页面
+## 后端对接与权限
 
-- `状态总览`：模组标识、信号、SIM、USB 链路、实时上下行速率波形、流量统计；快慢双周期轮询，不阻塞 UI。下方“网络详情”提供网络、设备、SIM、APN 四个页签，展示 IMEI/IMSI/ICCID、固件、PLMN、漫游、IPv4/IPv6、网关/DNS、QoS 与签约速率。
-- `短信中心`：读取列表、发送、删除；复用后端短信事务接口，前端不拼 PDU。
-- `AT 终端`：只读快捷指令与自定义命令，结构化展示后端应答。
-- `服务设置`：模块化配置入口，覆盖调制解调器连接、网络与界面、通知与推送、推送文案；保留外部 WebSocket/RPC 监听、认证密钥、企业微信/QQ 通道、定时推送和模板配置，保存后可重启后端。
+所有页面通过 LuCI rpcd 桥接调用既有对象；ACL 文件位于 `root/usr/share/rpcd/acl.d/luci-app-mt5700deck.json`。
 
-## 后端对接
-
-所有页面通过 LuCI 自身的 rpcd 桥接调用既有对象，新增 ACL 文件 `root/usr/share/rpcd/acl.d/luci-app-mt5700deck.json` 只声明本插件需要的方法：
-
-- `mt5700.at` / `mt5700.batch` / `mt5700.events`
-- `mt5700.netrate` / `mt5700.usage` / `mt5700.usb` / `mt5700.logs`
-- `mt5700.sms`（读列表、写发送/删除）
-- `service.list` / `service.set` / `rc.init`（设置页重启后端）
-- UCI 配置包 `mt5700d` 的读写
-
-本插件**不包含任何后端代码**，不重写 init.d、hotplug、rpcd ucode 或 Rust 服务。
+- **模组 RPC**：`mt5700.at` / `batch` / `events` / `netrate` / `usage` / `usage_ctl` / `logs` / `usb` / `sms`、`notify_test`、QQ 绑定与二维码相关方法。
+- **服务与配置**：UCI `mt5700d` 读写、`service.list/set/delete`、`rc.init`、只读网络配置与状态查询。
+- **文件接口**：读取配置文件、插件日志、通知日志、syslog 与串口设备列表；仅在必要路径内声明读写权限。
+- **前端不包含后端代码**：不重写 `init.d`、hotplug、rpcd ucode 或 Rust 服务；升级插件不会替换现有 `mt5700d` 后端。
 
 ## 安装
 
-将本目录放到 OpenWrt 源码树的 `package/` 下（或 feeds 中的同名目录），选中 `luci-app-mt5700deck` 编译：
+### 从 GitHub Release 安装
+
+运行环境需要：
+
+- OpenWrt 25.12.x（`apk` 包管理器）；
+- 已安装并配置 `luci-app-mt5700` 后端与 `mt5700d` 服务；
+- 固件自带 `luci-base`、`rpcd` 与 LuCI 运行框架。
+
+从 [滚动 Release](https://github.com/LianXia233/luci-app-mt5700deck/releases/tag/latest-aarch64_cortex-a53) 下载主包与中文语言包后安装：
+
+```sh
+apk add --allow-untrusted \
+  luci-app-mt5700deck-1.0.0-r7.apk \
+  luci-i18n-mt5700deck-zh-cn-*.apk
+```
+
+实际补丁版本请以下载到的滚动 Release 文件名为准；安装后建议清空浏览器/LuCI WebView 缓存再刷新页面。
+
+`dist/` 目录是仓库早期本地构建的历史产物（r1），不代表当前版本；正式安装请优先使用 Actions 发布的滚动 Release。
+
+### 从 OpenWrt 源码或 SDK 编译
+
+将本仓库放到 OpenWrt 源码树或 feed 的 `package/` 下：
 
 ```sh
 make package/luci-app-mt5700deck/compile V=s
 ```
 
-运行时依赖 `luci-app-mt5700` 提供的 rpcd ucode 对象 `mt5700` 与 Rust 后端。
+本包为纯 LuCI 前端包，`PKGARCH` 为 `all`，运行时依赖由 `luci-app-mt5700` 提供。CI 使用 Cortex-A53 SDK 仅是为了生成与目标固件一致的 APK 依赖元数据。
 
-## GitHub Actions 云编译
+## GitHub Actions 云构建
 
-推送到 `master`、推送 `v*` 标签或在 Actions 页面手动派发时，会使用 `openwrt/sdk:aarch64_cortex-a53-25.12.5` 构建面向 ARM64 Cortex-A53 的 APK。构建构件保留 7 天；`master` 成功后还会自动发布到固定 Release 标签 `latest-aarch64_cortex-a53`，推送 `v*` 标签时发布到对应版本标签。
+工作流：`.github/workflows/build-apk.yml`。
 
-Release 附件包括：
+- **触发条件**：推送到 `master`、推送 `v*` 标签、Pull Request、Actions 手动派发。
+- **静态检查**：运行零依赖 Node 静态契约测试 `tests/mt5700deck-static-test.js`。
+- **构建环境**：`openwrt/sdk:aarch64_cortex-a53-25.12.5`，`ARCH_PACKAGES=aarch64_cortex-a53`，目标板 `mediatek/filogic`。
+- **CI 动作版本**：使用 Node24 原生版本 `actions/checkout@v7`、`actions/upload-artifact@v7`、`actions/download-artifact@v8`。
+- **产物**：主包 APK、中文语言包 APK、`ARCH.txt`、`SHA256SUMS`。
 
-- `luci-app-mt5700deck-*.apk`
-- `luci-i18n-mt5700deck-zh-cn-*.apk`
-- `ARCH.txt`（SDK 实际架构、目标板和版本信息）
-- `SHA256SUMS`
+### 发布策略
 
-发布任务会删除除当前目标标签外的历史 GitHub Release，并先清理当前 Release 的旧附件再上传新包，因此 Releases 页面只保留最新一次发布；Git 标签不会被删除，版本历史仍可追溯。PR 构建只做检查和构件上传，不发布 Release。
+- `master` 和手动派发构建成功后更新固定滚动标签 `latest-aarch64_cortex-a53`，并将该 Git 标签移动到最新提交。
+- `v*` 标签构建发布到对应同名 Release。
+- 发布脚本会删除除当前目标标签外的历史 GitHub Release（保留 Git 标签），并先清理当前 Release 旧附件再上传新包，因此 Releases 页面只保留最新一份。
+- Pull Request 只做检查和构件上传，不发布 Release。
 
-本仓库是纯 LuCI 前端包，OpenWrt 包元数据中的 `PKGARCH` 为 `all`；CI 使用 Cortex-A53 目标 SDK 生成与目标固件一致的 APK 依赖元数据，产物可安装到对应 A53 固件，也可用于其他兼容 OpenWrt 架构。LuCI/rpcd 基础组件假定由目标固件提供，包管理器额外解析 `luci-app-mt5700` 后端包。
+## 目录结构
 
-## 视觉与动效
+```text
+luci-app-mt5700deck/
+├── .github/workflows/build-apk.yml   # 静态检查、A53 构建与滚动发布
+├── docs/images/status-overview.png   # README 预览图
+├── htdocs/luci-static/resources/
+│   ├── mt5700deck.css                # 全部 mtd-* 设计系统与响应式样式
+│   ├── mt5700deck/                   # api.js、ui.js、compat.js、legacy 兼容层
+│   └── view/mt5700deck/              # 12 个页面视图
+├── po/                               # LuCI 文案模板与简体中文翻译
+├── root/usr/share/
+│   ├── luci/menu.d/                  # 菜单与页面路由
+│   └── rpcd/acl.d/                   # LuCI 权限声明
+├── scripts/ci-build-apk.sh           # SDK 构建脚本
+├── scripts/ci-release.sh             # 唯一滚动 Release 发布脚本
+├── tests/mt5700deck-static-test.js   # 命名空间、菜单、CSS、翻译与 CI 契约测试
+├── Makefile
+└── README.md
+```
 
-CSS 变量、布局尺寸、圆角、阴影、缓动与关键帧统一使用 `mtd-` 命名空间：
+## 开发与验证
 
-- **设计令牌**：`22px / 16px / 999px` 圆角、`#2f7cf6` 主色、`#8b5cf6` 下行色、亮/暗双主题 Surface 色阶、`cubic-bezier(.22,.61,.36,1)` 缓动。
-- **壳层**：桌面 164px 可折叠导航轨（折叠 68px，localStorage 记忆），手机悬浮胶囊底栏 + 滑动指示器；顶部实时 `live-dot` 脉冲、上下行流量胶囊、圆形刷新按钮。
-- **卡片**：34px 字形图标砖、22px 大圆角、悬浮上浮；状态卡含旋转花环徽章、ECG 扫描线、状态芯片脉冲、大字号主信息；速率卡含贴边渐变面积图、末点信标呼吸、描线动画。
-- **动效关键帧**：`rise` 阶梯入场、`live-pulse`、`status-dot-pulse`、`shimmer`、`ip-refresh-pulse`、`flower-spin`/`flower-counter-spin`、`ecg-sweep`、`chart-beacon`、`wave-flow`、`draw`、`radar-pulse`/`radar-spin`、`ripple`、`spin`，并统一在 `prefers-reduced-motion` 下关闭。
-- **交互组件**：M3 弹性开关（thumb 弹跳）、胶囊按钮与按压涟漪、分段胶囊/横向滚动芯片、雷达空态、骨架屏、居中 Toast、确认对话框、右下抽屉（≥860px）/ 底部 Sheet（<860px）与未保存提示条。
-- **响应式断点**：`860px` 切换抽屉与移动布局，`560px` 单列卡片与全宽搜索。
+### 静态契约测试
 
-## 页面与功能适配
+```sh
+node tests/mt5700deck-static-test.js
+```
 
-- `状态总览`：状态卡 + 双速率卡 + 流量/模组信息卡 + 网络详情卡，快慢双周期轮询；`netrate` 差分绘制实时曲线，`usage_ctl reset` 可清零；详情页签通过 `CIMI/CGSN/CGMR/CGREG/DHCP/CGPADDR/CGDCONT/DSAMBR/C5GQOSRDP` 等只读指令补齐设备、SIM、APN 与签约速率。
-- `短信中心`：搜索、全部/接收/已发送分段过滤、卡片式短信项、删除确认、撰写抽屉（未保存保护、发送中锁）。
-- `AT 终端`：横向快捷指令芯片、历史命令上下键、等宽日志卡（时间/级别/消息三列）。
-- `服务设置`：四张配置模块卡片 + 独立抽屉表单，覆盖串口/by-id、网络接口、RPC/WebSocket 监听、DNS、锁屏、壁纸、通知通道、定时/巡检频率、QQ 绑定与推送模板；保存后通过 `rc.init`/ubus 重启或自愈后端。
+当前基线：**209 checks passed**。测试覆盖命名空间隔离、菜单/ACL/JS 语法、设计令牌与关键帧、响应式断点、状态卡花形对齐与底部安全间距、AT 工具栏、日志筛选与布局、统一控件、翻译文件一致性、README 预览资源以及 CI 工作流版本约束。
 
-## 文档与验证
+### JS 语法检查
 
-- `tests/mt5700deck-static-test.js`：命名空间隔离、关键帧与断点齐备性、菜单/ACL/JS 语法契约检查。
-  ```sh
-  node tests/mt5700deck-static-test.js
-  ```
+```sh
+node --check htdocs/luci-static/resources/mt5700deck/compat.js
+node --check htdocs/luci-static/resources/view/mt5700deck/status.js
+```
 
-## 中文与翻译（汉化）
+### 浏览器与真机验证范围
 
-- 界面可见文案以简体中文为源串；共享组件（页面标题、卡片、按钮、弹窗、Sheet、导航）统一经 `mt5700deck/compat.js` 的 `tr()`（`C.tr`）调用 LuCI 全局 `_()`，Node/离线环境自动回退原文。
-- `po/templates/luci-app-mt5700deck.pot` 与 `po/zh_Hans/luci-app-mt5700deck.po` 保持同一 msgid 集合，菜单标题全部覆盖，`tests/mt5700deck-static-test.js` 内置 PO/POT 一致性与翻译入口门禁。
-- 编译同时产出中文语言包 `luci-i18n-mt5700deck-zh-cn`：安装 `/usr/lib/lua/luci/i18n/luci-app-mt5700deck.zh-cn.lmo`，并通过 uci-defaults 将 LuCI 语言设为简体中文。
-- `dist/` 下为 OpenWrt 25.12.5 SDK 编译产物（`luci-app-mt5700deck-1.0.0-r1.apk`、`luci-i18n-mt5700deck-zh-cn-*.apk` 与 `SHA256SUMS`）。
+仓库内验证包含静态测试、模拟 RPC 数据和桌面/高分屏手机尺寸（如 430px、720px、858px、1440px）的无头 Chromium 截图检查。以下内容仍依赖真实设备环境确认：
+
+- 真实 MT5700 模组与 `mt5700d` 服务返回的 AT 响应差异；
+- 不同固件 LuCI 主题对 `.mtd-shell` 外层排版和底部安全区的影响；
+- 真机 WebView 缓存刷新、触摸手势、键盘遮挡和系统字体缩放；
+- 写命令（锁频、切卡、IMEI、FOTA、重启/恢复出厂）的固件级行为。
+
+## 文档与翻译
+
+- 界面可见文案以简体中文为源串；共享组件经 `mt5700deck/compat.js` 的 `tr()`（`C.tr`）调用 LuCI 全局 `_()`，Node/离线环境自动回退原文。
+- `po/templates/luci-app-mt5700deck.pot` 与 `po/zh_Hans/luci-app-mt5700deck.po` 保持同一 msgid 集合，菜单标题全部覆盖；静态测试检查 PO/POT 一致性与翻译入口。
+- 语言包会生成 `/usr/lib/lua/luci/i18n/luci-app-mt5700deck.zh-cn.lmo`，并通过 uci-defaults 将 LuCI 语言设为简体中文。
+
+## 安全提示
+
+- AT 终端写命令、模组重置、IMEI 修改、清空短信和 FOTA 升级等操作作用于真实模组；请确认当前设备与业务允许执行。
+- 状态总览截图中的 ICCID、IMEI 等敏感字段在文档示例中已遮挡；提交 Issue 或截图时请自行脱敏。
+- 通知通道、QQ 绑定和推送模板等配置由 UCI `mt5700d` 管理，前端页面仅负责编辑、展示和调用后端接口。
+
+## 许可声明
+
+仓库内源文件头部使用 `SPDX-License-Identifier: GPL-3.0-only` 声明，遵循 GPL-3.0-only。

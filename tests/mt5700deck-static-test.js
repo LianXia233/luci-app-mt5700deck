@@ -125,6 +125,9 @@ ok(/\.at-autorefresh input\[type="checkbox"\][\s\S]*width: 46px/.test(css), 'aut
 const uiJsForNav = read('htdocs/luci-static/resources/mt5700deck/ui.js');
 ok((uiJsForNav.match(/\{ id: '/g) || []).length >= 10, 'deck has enough mobile destinations to require a scrollable nav');
 ok(/MTD_UI_VERSION = '1\.0\.5'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+const readme = read('README.md');
+ok(fs.existsSync(path.join(root, 'docs/images/status-overview.png')), 'README preview screenshot must exist in docs/images');
+ok(readme.includes('docs/images/status-overview.png'), 'README must embed the status overview preview screenshot');
 ok(!/\.mtd-status-inner \.mtd-signal-orb\s*\{\s*display:\s*none/.test(css), 'mobile status flower signal badge must remain visible');
 const flowerAlignmentCss = css.slice(css.indexOf('状态花形信号标识与底部导航安全距离'));
 ok(/\.mtd-hero-id-row \.mtd-signal-orb[\s\S]*?align-self:\s*center/.test(flowerAlignmentCss), 'desktop signal flower must center within the identity row');
