@@ -79,10 +79,38 @@ ok(/\.mtd-detail-grid/.test(css) && /\.mtd-detail-tab\.is-active/.test(css), 'CS
 	'data-role="operator"', 'data-role="rsrp-note"', 'data-role="sinr-note"',
 	'data-role="band-note"', 'data-role="sim-note"'
 ].forEach((token) => ok(statusJs.indexOf(token) >= 0, `status hero missing ${token}`));
-ok(/function signalQuality/.test(statusJs) && /function sinrQuality/.test(statusJs), 'status hero must explain signal quality');
+ok(/function signalQuality/.test(statusJs) && /function mtdSinrQuality/.test(statusJs), 'status hero must explain signal quality');
+ok(!/var\s+sinrQuality\s*=\s*sinrQuality\(/.test(statusJs), 'status refresh must not shadow the SINR quality helper with a same-named local variable');
+ok(/读取异常/.test(statusJs) && /console\.error\('MT5700 status render failed:/.test(statusJs), 'status render failures must leave a visible retry/error state');
 ok(!/data-role="chips"/.test(statusJs), 'status hero should use structured metric tiles instead of the old chip row');
 ok(/\.mtd-hero-metrics/.test(css) && /\.mtd-hero-metric\[data-tone="good"\]/.test(css), 'CSS must style structured hero metrics and tones');
 ok(/@media \(max-width: 640px\)[\s\S]*\.mtd-hero-metrics/.test(css), 'status hero must adapt metric grid on mobile');
+ok(/\.mtd-status-card \.mtd-country-badge[\s\S]*--mtd-primary/.test(css), 'unknown-state modem badge must use the brand color system instead of black');
+
+function extractFunction(src, name) {
+	const start = src.indexOf(`function ${name}`);
+	ok(start >= 0, `missing function ${name}`);
+	const bodyStart = src.indexOf('{', start);
+	let depth = 0;
+	for (let i = bodyStart; i < src.length; i++) {
+		if (src[i] === '{') depth++;
+		if (src[i] === '}') {
+			depth--;
+			if (depth === 0) return src.slice(start, i + 1);
+		}
+	}
+	throw new Error(`unbalanced function ${name}`);
+}
+const parseEons = new Function(`${extractFunction(statusJs, 'mtdParseEons')}; return mtdParseEons;`)();
+ok(parseEons('^EONS: 0,46000,"","",0,"4E2D56FD79FB52A8"').name.includes('中国移动'), 'EONS UCS2 hex operator names must decode as UTF-16 code units');
+
+/* 旧版控件与 LuCI 原生控件必须收敛到同一套 deck 样式。 */
+ok(/\.mtd-shell \.mt5700-switch input\[type="checkbox"\]/.test(css), 'legacy switches must be unified with deck switch geometry');
+ok(/\.mtd-shell \.mt5700-btn-primary[\s\S]*background: var\(--mtd-primary\)/.test(css), 'legacy primary buttons must use deck primary color');
+ok(/\.mtd-shell \.cbi-button-remove[\s\S]*var\(--mtd-bad\)/.test(css), 'destructive buttons must use deck danger treatment');
+ok(/@media \(max-width: 768px\)[\s\S]*\.mtd-detail-grid/.test(css), 'detail grids must collapse on narrow screens');
+ok(/@media \(max-width: 768px\)[\s\S]*overflow-x: auto/.test(css), 'wide tables and tab strips must remain scrollable on mobile');
+ok(/MTD_UI_VERSION = '1\.0\.2'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
 
 const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
 [

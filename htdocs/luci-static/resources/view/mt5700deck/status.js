@@ -116,9 +116,20 @@ function mtdParseEons(text) {
 	var code = (p[1] || '').replace(/"/g, '').trim();
 	var hex = (p[5] || '').replace(/"/g, '').trim();
 	var name = '';
-	if (/^[0-9A-Fa-f]{4,}$/.test(hex)) {
+	if (/^(?:[0-9A-Fa-f]{4})+$/.test(hex)) {
 		var s = '';
-		for (var i = 0; i < hex.length - 1; i += 2) s += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+		for (var i = 0; i < hex.length; i += 4) {
+			var unit = parseInt(hex.substr(i, 4), 16);
+			if (unit >= 0xD800 && unit <= 0xDBFF && i + 4 < hex.length) {
+				var low = parseInt(hex.substr(i + 4, 4), 16);
+				if (low >= 0xDC00 && low <= 0xDFFF) {
+					s += String.fromCharCode(unit, low);
+					i += 4;
+					continue;
+				}
+			}
+			s += String.fromCharCode(unit);
+		}
 		name = s.replace(/\u0000/g, '').trim();
 	}
 	var table = { '46000': '中国移动', '46001': '中国联通', '46002': '中国移动', '46003': '中国电信', '46011': '中国电信', '46013': '中国电信' };
@@ -522,7 +533,7 @@ return L.view.extend({
 			return { label: '信号较弱', tone: 'weak' };
 		}
 
-		function sinrQuality(sinr) {
+		function mtdSinrQuality(sinr) {
 			if (sinr == null) return { label: '等待采样', tone: 'unknown' };
 			if (sinr >= 20) return { label: '信噪比优秀', tone: 'good' };
 			if (sinr >= 13) return { label: '信噪比良好', tone: 'good' };
@@ -674,7 +685,6 @@ return L.view.extend({
 				var simStatus = /READY/i.test(cpinCode) ? '正常 (READY)' : String(cpinCode || '').trim();
 				var ifaceText = statusCard.querySelector('[data-role="iface"]').textContent;
 
-				detailData.mode = mode || '';
 				detailData.operator = operator || '';
 				detailData.reg = reg ? reg.stat : (cgreg ? cgreg.stat : '');
 				detailData.plmn = plmn;
@@ -682,7 +692,6 @@ return L.view.extend({
 				detailData.tacCi = reg ? ((reg.tac || '') + ' / ' + (reg.ci || '')) : '';
 				detailData.temp = temp == null ? '' : temp;
 				detailData.iface = ifaceText && ifaceText !== '--' ? ifaceText : '';
-				detailData.model = model || '';
 				detailData.manufacturer = (atiManufacturer || '').trim();
 				detailData.firmware = firmware || '';
 				detailData.imei = imei;
@@ -718,8 +727,8 @@ return L.view.extend({
 
 				var rsrp = hcsq && hcsq.rsrp != null ? hcsq.rsrp : null;
 				var sinr = hcsq && hcsq.sinr != null ? hcsq.sinr : null;
-				var rsrpQuality = signalQuality(rsrp);
-				var sinrQuality = sinrQuality(sinr);
+				var rsrpGrade = signalQuality(rsrp);
+				var sinrGrade = mtdSinrQuality(sinr);
 				var bandText = mainCarrier ? mtdFmtBand(mainCarrier) : '--';
 				var bandNote = mainCarrier && mainCarrier.dlFreqKHz
 					? mtdFmtFreq(mainCarrier.dlFreqKHz)
@@ -730,8 +739,8 @@ return L.view.extend({
 				statusCard.querySelector('[data-role="headline"]').textContent = model || 'MT5700M';
 				statusCard.querySelector('[data-role="subline"]').textContent = iccid ? ('ICCID ' + iccid) : 'ICCID --';
 				statusCard.querySelector('[data-role="operator"]').textContent = operatorText;
-				setHeroMetric('rsrp', rsrp == null ? '--' : String(rsrp), rsrpQuality.label, ready ? rsrpQuality.tone : 'warn');
-				setHeroMetric('sinr', sinr == null ? '--' : String(sinr), sinrQuality.label, ready ? sinrQuality.tone : 'warn');
+				setHeroMetric('rsrp', rsrp == null ? '--' : String(rsrp), rsrpGrade.label, ready ? rsrpGrade.tone : 'warn');
+				setHeroMetric('sinr', sinr == null ? '--' : String(sinr), sinrGrade.label, ready ? sinrGrade.tone : 'warn');
 				setHeroMetric('band', bandText, bandNote, 'plain');
 				setHeroMetric(
 					'sim',
@@ -780,6 +789,18 @@ return L.view.extend({
 				infoCard.body.querySelector('[data-role="info-body"]').innerHTML =
 					'<div class="mtd-info-col">' + left + '</div>' +
 					'<div class="mtd-info-col">' + right + '</div>';
+			}).catch(function (err) {
+				console.error('MT5700 status render failed:', err);
+				statusCard.classList.remove('is-running');
+				var chip = statusCard.querySelector('[data-role="state-chip"]');
+				if (chip) {
+					chip.className = 'mtd-chip is-bad';
+					chip.innerHTML = '<i class="mtd-chip-dot"></i>读取异常';
+				}
+				var operatorEl = statusCard.querySelector('[data-role="operator"]');
+				if (operatorEl) operatorEl.textContent = '设备数据解析失败，将在下个周期自动重试';
+				var sampledEl = statusCard.querySelector('[data-role="sampled"]');
+				if (sampledEl) sampledEl.textContent = C.clock(Date.now() / 1000);
 			});
 		}
 

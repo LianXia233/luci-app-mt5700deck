@@ -11811,3 +11811,319 @@ a.mtd-round-action.mtd-back-luci:hover { filter: brightness(1.05); }
   .mtd-hero-metrics { grid-template-columns: 1fr 1fr; }
   .mtd-hero-metric small { display: none; }
 }
+
+/* ==========================================================================
+   Deck unification layer
+   旧版 mt5700 页面与 LuCI 原生控件保留了独立色板和 !important 覆盖；这里在
+   文件末尾统一到 deck 的蓝色设计变量，避免开关、按钮在不同页面呈现两套样式。
+   ========================================================================== */
+
+/* 状态卡花形标识：未采样时也使用柔和品牌蓝，不再回退成深灰/黑色块。 */
+.mtd-status-card .mtd-country-badge,
+.mtd-status-card.is-running .mtd-country-badge {
+  color: color-mix(in srgb, var(--mtd-primary) 18%, var(--mtd-card));
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--mtd-primary) 18%, transparent));
+}
+.mtd-status-card .mtd-country-code,
+.mtd-status-card.is-running .mtd-country-code { color: var(--mtd-primary); }
+
+/* 旧版原生 checkbox 开关与 .mtd-switch 保持同一尺寸、旋钮和动效。 */
+.mtd-shell .mt5700-switch,
+.mtd-sheet .mt5700-switch,
+.mtd-ui-popover .mt5700-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  min-height: 28px;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"],
+.mtd-sheet .mt5700-switch input[type="checkbox"],
+.mtd-ui-popover .mt5700-switch input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative !important;
+  width: 46px !important;
+  height: 27px !important;
+  min-width: 46px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--mtd-tile-deep) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background 0.22s var(--mtd-ease), box-shadow 0.22s var(--mtd-ease) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]::before,
+.mtd-sheet .mt5700-switch input[type="checkbox"]::before,
+.mtd-ui-popover .mt5700-switch input[type="checkbox"]::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 4px !important;
+  left: 4px !important;
+  width: 19px !important;
+  height: 19px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #fff !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+  transform: translateX(0) !important;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.22s var(--mtd-ease) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]::after,
+.mtd-sheet .mt5700-switch input[type="checkbox"]::after,
+.mtd-ui-popover .mt5700-switch input[type="checkbox"]::after {
+  content: none !important;
+  display: none !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]:checked,
+.mtd-sheet .mt5700-switch input[type="checkbox"]:checked,
+.mtd-ui-popover .mt5700-switch input[type="checkbox"]:checked {
+  background: var(--mtd-primary) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]:checked::before,
+.mtd-sheet .mt5700-switch input[type="checkbox"]:checked::before,
+.mtd-ui-popover .mt5700-switch input[type="checkbox"]:checked::before {
+  width: 21px !important;
+  height: 21px !important;
+  top: 3px !important;
+  transform: translateX(19px) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]:hover:not(:disabled),
+.mtd-sheet .mt5700-switch input[type="checkbox"]:hover:not(:disabled) {
+  box-shadow: 0 0 0 4px var(--mtd-primary-soft) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]:focus-visible,
+.mtd-sheet .mt5700-switch input[type="checkbox"]:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 4px var(--mtd-primary-soft) !important;
+}
+.mtd-shell .mt5700-switch input[type="checkbox"]:disabled,
+.mtd-sheet .mt5700-switch input[type="checkbox"]:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+.mtd-shell .mt5700-switch-row,
+.mtd-shell .mtd-sub-switch,
+.mtd-shell .mt-switch-row {
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 旧版按钮、LuCI cbi 按钮统一为 deck 胶囊按钮体系。 */
+.mtd-shell .mt5700-btn,
+.mtd-shell .cbi-button,
+.mtd-sheet .mt5700-btn,
+.mtd-sheet .cbi-button {
+  min-height: 36px;
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--mtd-line) !important;
+  background: var(--mtd-card) !important;
+  color: var(--mtd-text) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transform: none !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  line-height: 1.2 !important;
+  transition: background 0.2s var(--mtd-ease), border-color 0.2s var(--mtd-ease),
+    color 0.2s var(--mtd-ease), box-shadow 0.2s var(--mtd-ease), transform 0.15s var(--mtd-ease) !important;
+}
+.mtd-shell .mt5700-btn:hover:not(:disabled),
+.mtd-shell .cbi-button:hover:not(:disabled),
+.mtd-sheet .mt5700-btn:hover:not(:disabled),
+.mtd-sheet .cbi-button:hover:not(:disabled) {
+  background: var(--mtd-tile) !important;
+  transform: none !important;
+}
+.mtd-shell .mt5700-btn:active:not(:disabled),
+.mtd-shell .cbi-button:active:not(:disabled) { transform: scale(0.97) !important; }
+.mtd-shell .mt5700-btn-primary,
+.mtd-shell .cbi-button-action,
+.mtd-shell .cbi-button-apply,
+.mtd-shell .cbi-button-save,
+.mtd-shell .cbi-page-actions .cbi-button-apply,
+.mtd-sheet .mt5700-btn-primary,
+.mtd-sheet .cbi-button-action,
+.mtd-sheet .cbi-button-apply {
+  border-color: var(--mtd-primary) !important;
+  background: var(--mtd-primary) !important;
+  color: #fff !important;
+}
+.mtd-shell .mt5700-btn-primary:hover:not(:disabled),
+.mtd-shell .cbi-button-action:hover:not(:disabled),
+.mtd-shell .cbi-button-apply:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 5px 16px var(--mtd-primary-soft) !important;
+}
+.mtd-shell .mt5700-btn-secondary,
+.mtd-shell .cbi-button-neutral,
+.mtd-shell .cbi-button-reset,
+.mtd-shell .cbi-button-refresh,
+.mtd-sheet .mt5700-btn-secondary,
+.mtd-sheet .cbi-button-neutral {
+  border-color: var(--mtd-line) !important;
+  background: var(--mtd-card) !important;
+  color: var(--mtd-text) !important;
+}
+.mtd-shell .mt5700-btn-danger,
+.mtd-shell .mt5700-btn-danger:hover:not(:disabled),
+.mtd-shell .cbi-button-remove,
+.mtd-shell .cbi-button-remove:hover:not(:disabled) {
+  border-color: var(--mtd-bad) !important;
+  background: transparent !important;
+  color: var(--mtd-bad) !important;
+  box-shadow: none !important;
+}
+.mtd-shell .mt5700-btn-danger:hover:not(:disabled),
+.mtd-shell .cbi-button-remove:hover:not(:disabled) { background: var(--mtd-bad-soft) !important; }
+.mtd-shell .mt5700-btn-ghost,
+.mtd-shell .cbi-button-link {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--mtd-muted) !important;
+}
+.mtd-shell .mt5700-btn-ghost:hover:not(:disabled),
+.mtd-shell .cbi-button-link:hover:not(:disabled) { background: var(--mtd-tile) !important; color: var(--mtd-text) !important; }
+.mtd-shell .mt5700-btn:disabled,
+.mtd-shell .cbi-button:disabled { opacity: 0.52 !important; cursor: not-allowed !important; }
+
+/* ==========================================================================
+   移动端全局防挤压：只做降级和滚动容器，不改变桌面多列信息密度。
+   ========================================================================== */
+@media (max-width: 768px) {
+  .mtd-shell .mtd-main,
+  .mtd-shell .mtd-dashboard,
+  .mtd-shell .mtd-view-root,
+  .mtd-shell .mtd-card,
+  .mtd-shell .mt5700-card,
+  .mtd-shell .cbi-section {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .mtd-shell .mtd-view-root { overflow-x: clip; }
+  .mtd-shell .mtd-page-toolbar,
+  .mtd-shell .mtd-profile-actions,
+  .mtd-shell .mtd-btn-group,
+  .mtd-shell .mt5700-btn-group,
+  .mtd-shell .cbi-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .mtd-shell .mtd-page-toolbar > .mtd-search,
+  .mtd-shell .mtd-page-toolbar > select,
+  .mtd-shell .mtd-page-toolbar > .mtd-select,
+  .mtd-shell .mtd-page-toolbar > .mtd-input,
+  .mtd-shell .mtd-page-toolbar > .mtd-btn,
+  .mtd-shell .mtd-profile-actions > *,
+  .mtd-shell .mtd-btn-group > .mtd-btn,
+  .mtd-shell .mt5700-btn-group > .mt5700-btn,
+  .mtd-shell .cbi-page-actions > .cbi-button {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 0;
+  }
+  .mtd-shell .mtd-page-toolbar > .mtd-search,
+  .mtd-shell .mtd-page-toolbar > .mtd-select,
+  .mtd-shell .mtd-page-toolbar > .mtd-input { flex-basis: 100%; }
+
+  .mtd-shell .mtd-detail-grid,
+  .mtd-shell .mtd-info-col,
+  .mtd-shell .mtd-usage-wrap,
+  .mtd-shell .mtd-profile-usage,
+  .mtd-shell .mtd-speed-pair,
+  .mtd-shell .mt5700-form-grid,
+  .mtd-shell .mt5700-grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mtd-shell .mtd-info-card .mtd-info-col + .mtd-info-col {
+    border-left: 0;
+    border-top: 1px solid var(--mtd-line);
+    padding-left: 0;
+    padding-top: 14px;
+  }
+
+  .mtd-shell .mtd-settings-row,
+  .mtd-shell .mtd-form-row,
+  .mtd-shell .at-field,
+  .mtd-shell .cbi-value,
+  .mtd-shell .mt5700-form-group {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px;
+  }
+  .mtd-shell .mtd-settings-row > label,
+  .mtd-shell .mtd-form-row > label,
+  .mtd-shell .at-field-label,
+  .mtd-shell .cbi-value-title,
+  .mtd-shell .cbi-value-field {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    text-align: left !important;
+  }
+  .mtd-shell input,
+  .mtd-shell select,
+  .mtd-shell textarea,
+  .mtd-sheet input,
+  .mtd-sheet select,
+  .mtd-sheet textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .mtd-shell .mtd-detail-tabs,
+  .mtd-shell .mt5700-logtabs,
+  .mtd-shell .mt5700-tabs,
+  .mtd-shell .mt5700-sms-filters {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .mtd-shell .mtd-detail-tabs::-webkit-scrollbar,
+  .mtd-shell .mt5700-logtabs::-webkit-scrollbar,
+  .mtd-shell .mt5700-tabs::-webkit-scrollbar { display: none; }
+  .mtd-shell .mtd-detail-tab,
+  .mtd-shell .mt5700-logtabs > *,
+  .mtd-shell .mt5700-tabs > * { flex: 0 0 auto; white-space: nowrap; }
+
+  .mtd-shell .mtd-table-wrap,
+  .mtd-shell .mt5700-table-wrapper,
+  .mtd-shell .table-wrapper,
+  .mtd-shell .mtd-card-body:has(table),
+  .mtd-shell .mt5700-card-body:has(table) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mtd-shell table { max-width: 100%; }
+
+  .mtd-shell .mtd-sheet,
+  .mtd-shell .mt5700-modal,
+  .mtd-shell .at-modal,
+  .mtd-sheet {
+    width: calc(100vw - 24px) !important;
+    max-width: 560px !important;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .mtd-shell .mtd-page-toolbar > .mtd-btn,
+  .mtd-shell .mtd-profile-actions > *,
+  .mtd-shell .mtd-btn-group > .mtd-btn,
+  .mtd-shell .mt5700-btn-group > .mt5700-btn,
+  .mtd-shell .cbi-page-actions > .cbi-button {
+    flex-basis: 100%;
+  }
+  .mtd-shell .mtd-app-header { gap: 10px; }
+  .mtd-shell .mtd-header-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .mtd-shell .mtd-header-traffic { flex-wrap: wrap; justify-content: flex-end; }
+}
