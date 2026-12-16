@@ -12301,6 +12301,25 @@ html .mtd-shell .at-autorefresh input[type="checkbox"]:focus-visible {
 /* ==========================================================================
    状态花形信号标识与底部导航安全距离
    ========================================================================== */
+.mtd-status-card .mtd-hero-id-row { position: relative; }
+.mtd-status-card .mtd-hero-id-row .mtd-ip-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mtd-status-card .mtd-hero-id-row .mtd-signal-orb {
+  margin-left: auto;
+  align-self: center;
+}
+
+@media (min-width: 860px) {
+  .mtd-status-card .mtd-hero-id-row { padding-right: 4px; }
+  .mtd-status-card .mtd-hero-id-row .mtd-signal-orb {
+    width: 96px !important;
+    height: 96px !important;
+    flex-basis: 96px !important;
+  }
+}
+
 @media (max-width: 859px) {
   .mtd-shell .mtd-main {
     padding-bottom: calc(116px + env(safe-area-inset-bottom)) !important;
@@ -12308,12 +12327,13 @@ html .mtd-shell .at-autorefresh input[type="checkbox"]:focus-visible {
   .mtd-shell .mtd-dashboard { gap: 14px; }
   .mtd-status-card .mtd-status-inner { padding-bottom: 2px; }
 
-  /* 手机端不删除右侧花形信号球，只缩小并固定到型号信息右侧留白区。 */
+  /* 手机端不删除右侧花形信号球；相对型号信息行垂直居中，与左侧 NR 花形同轴。 */
   .mtd-status-card .mtd-signal-orb {
     display: grid !important;
     position: absolute;
-    top: 58px;
+    top: 50% !important;
     right: 14px;
+    transform: translateY(-50%);
     width: 84px !important;
     height: 84px !important;
     flex: 0 0 auto !important;
@@ -12337,7 +12357,6 @@ html .mtd-shell .at-autorefresh input[type="checkbox"]:focus-visible {
     padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
   }
   .mtd-status-card .mtd-signal-orb {
-    top: 62px;
     right: 10px;
     width: 68px !important;
     height: 68px !important;

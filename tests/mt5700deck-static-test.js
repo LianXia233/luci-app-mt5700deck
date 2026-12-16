@@ -86,6 +86,13 @@ ok(!/data-role="chips"/.test(statusJs), 'status hero should use structured metri
 ok(/\.mtd-hero-metrics/.test(css) && /\.mtd-hero-metric\[data-tone="good"\]/.test(css), 'CSS must style structured hero metrics and tones');
 ok(/@media \(max-width: 640px\)[\s\S]*\.mtd-hero-metrics/.test(css), 'status hero must adapt metric grid on mobile');
 ok(/\.mtd-status-card \.mtd-country-badge[\s\S]*--mtd-primary/.test(css), 'unknown-state modem badge must use the brand color system instead of black');
+(function () {
+	const hero = statusJs.indexOf('mtd-hero-id-row');
+	const stack = statusJs.indexOf('mtd-ip-stack', hero);
+	const orb = statusJs.indexOf('mtd-signal-orb', stack);
+	const metrics = statusJs.indexOf('mtd-hero-metrics', orb);
+	ok(hero >= 0 && stack > hero && orb > stack && metrics > orb, 'signal flower must live in the identity row so it shares the NR flower center line');
+})();
 
 function extractFunction(src, name) {
 	const start = src.indexOf(`function ${name}`);
@@ -117,8 +124,11 @@ ok(/\.mt-imei-code[\s\S]*overflow-wrap: anywhere/.test(css), 'long IMEI and IPv6
 ok(/\.at-autorefresh input\[type="checkbox"\][\s\S]*width: 46px/.test(css), 'auto-refresh setting checkbox must use the unified switch geometry');
 const uiJsForNav = read('htdocs/luci-static/resources/mt5700deck/ui.js');
 ok((uiJsForNav.match(/\{ id: '/g) || []).length >= 10, 'deck has enough mobile destinations to require a scrollable nav');
-ok(/MTD_UI_VERSION = '1\.0\.4'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+ok(/MTD_UI_VERSION = '1\.0\.5'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
 ok(!/\.mtd-status-inner \.mtd-signal-orb\s*\{\s*display:\s*none/.test(css), 'mobile status flower signal badge must remain visible');
+const flowerAlignmentCss = css.slice(css.indexOf('状态花形信号标识与底部导航安全距离'));
+ok(/\.mtd-hero-id-row \.mtd-signal-orb[\s\S]*?align-self:\s*center/.test(flowerAlignmentCss), 'desktop signal flower must center within the identity row');
+ok(/top:\s*50%\s*!important[\s\S]*transform:\s*translateY\(-50%\)/.test(flowerAlignmentCss), 'mobile signal flower must vertically center with the identity row');
 ok(/@media \(max-width: 859px\)[\s\S]*?\.mtd-status-card \.mtd-signal-orb[\s\S]*?display:\s*grid/.test(css), 'mobile flower signal badge must be compactly repositioned');
 ok(/\.mtd-shell \.mtd-main[\s\S]*?padding-bottom:\s*calc\(116px/.test(css), 'mobile page bottom space must clear the floating navigation');
 ok(/\.mtd-shell \.mt5700-logtoolbar[\s\S]*?border-radius:\s*18px/.test(css), 'log toolbar must use a grouped card layout');

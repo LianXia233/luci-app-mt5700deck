@@ -315,6 +315,14 @@ return L.view.extend({
 						'<div class="mtd-ip6" data-role="subline">ICCID --</div>' +
 						'<span class="mtd-hero-operator" data-role="operator">等待网络注册</span>' +
 					'</div>' +
+					'<div class="mtd-start-toggle mtd-signal-orb is-running" data-role="fab" title="实时信号强度">' +
+						C.flower(90, 'mtd-flower-bg', true) +
+						'<span class="mtd-signal-readout" data-role="signal-readout">' +
+							'<span class="mtd-signal-bars" data-role="signal-bars"></span>' +
+							'<strong class="mtd-signal-value" data-role="signal-value">--</strong>' +
+							'<span class="mtd-signal-unit">dBm</span>' +
+						'</span>' +
+					'</div>' +
 				'</div>' +
 				'<div class="mtd-hero-metrics" data-role="metrics">' +
 					'<div class="mtd-hero-metric" data-role="rsrp-tile" data-tone="unknown">' +
@@ -344,14 +352,6 @@ return L.view.extend({
 						'<div class="mtd-status-cell"><div class="mtd-status-cell-label">数据接口</div>' +
 							'<div class="mtd-status-cell-value is-muted" data-role="iface">--</div></div>' +
 					'</div>' +
-				'</div>' +
-				'<div class="mtd-start-toggle mtd-signal-orb is-running" data-role="fab" title="实时信号强度">' +
-					C.flower(90, 'mtd-flower-bg', true) +
-					'<span class="mtd-signal-readout" data-role="signal-readout">' +
-						'<span class="mtd-signal-bars" data-role="signal-bars"></span>' +
-						'<strong class="mtd-signal-value" data-role="signal-value">--</strong>' +
-						'<span class="mtd-signal-unit">dBm</span>' +
-					'</span>' +
 				'</div>' +
 			'</div>';
 
