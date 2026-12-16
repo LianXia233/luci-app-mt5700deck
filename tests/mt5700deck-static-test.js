@@ -115,8 +115,10 @@ ok(/EXPECTED_ARCH="aarch64_cortex-a53"/.test(ciScript), 'SDK build script must g
 ok(/luci-i18n-mt5700deck-zh-cn/.test(ciScript), 'SDK build script must collect the Chinese language APK');
 ok(releaseScript.includes('gh api -X DELETE') && releaseScript.includes('repos/${GITHUB_REPOSITORY}/releases/${release_id}'), 'Release script must delete historical GitHub releases');
 ok(/gh release (create|edit)/.test(releaseScript), 'Release script must create or update the kept release');
-const releaseEditBlock = releaseScript.match(/gh release edit[\s\S]*?gh release upload[^\n]*--clobber/);
-ok(releaseEditBlock, 'Release script must atomically replace same-name release assets with gh upload --clobber');
+ok(/releases\/tags\/\$\{KEEP_TAG\}/.test(releaseScript), 'Release script must resolve the kept release via its tag before cleaning assets');
+ok(/releases\/assets\/\$\{asset_id\}/.test(releaseScript), 'Release script must delete stale assets whose filenames differ by package release');
+ok(/gh release upload[^\n]*--clobber/.test(releaseScript), 'Release script must atomically replace same-name release assets with gh upload --clobber');
+const releaseEditBlock = releaseScript.match(/gh release edit[\s\S]*?RELEASE_ID=/);
 ok(releaseEditBlock && !releaseEditBlock[0].includes('--target'), 'Existing rolling release edit must not pass --target after moving the tag');
 ok(/SHA256SUMS/.test(releaseScript), 'Release script must publish checksums');
 ok((fs.statSync('scripts/ci-release.sh').mode & 0o111) !== 0, 'scripts/ci-release.sh must be executable');

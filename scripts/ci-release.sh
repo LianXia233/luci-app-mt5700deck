@@ -97,6 +97,18 @@ if gh release view "$KEEP_TAG" >/dev/null 2>&1; then
 		--title "$TITLE" \
 		--notes-file "$NOTES_FILE"
 
+	RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${KEEP_TAG}" --jq '.id')
+	while IFS= read -r asset_id; do
+		[ -n "$asset_id" ] || continue
+		echo "删除旧附件 ID: $asset_id"
+		gh api -X DELETE \
+			"repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
+	done < <(
+		gh api --paginate \
+			"repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?per_page=100" \
+			--jq '.[].id'
+	)
+
 	gh release upload "$KEEP_TAG" "${ASSETS[@]}" --clobber
 else
 	echo "==> 创建 Release: $KEEP_TAG"
