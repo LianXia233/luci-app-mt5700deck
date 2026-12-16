@@ -1,0 +1,69 @@
+name: Build ARM64 Cortex-A53 APK
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-aarch64-a53-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: 静态契约检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7.0.1
+
+      - name: 运行零依赖静态测试
+        run: node tests/mt5700deck-static-test.js
+
+  build-aarch64-cortex-a53:
+    name: OpenWrt 25.12.5 / aarch64_cortex-a53 APK
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7.0.1
+
+      - name: 准备输出目录与脚本权限
+        run: |
+          mkdir -p out
+          chmod +x scripts/ci-build-apk.sh
+
+      - name: 使用 Cortex-A53 SDK 构建 APK
+        run: |
+          docker run --rm --user root \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$GITHUB_WORKSPACE/out:/out" \
+            -e WORK_DIR=/work \
+            -e OUT_DIR=/out \
+            openwrt/sdk:aarch64_cortex-a53-25.12.5 \
+            /work/scripts/ci-build-apk.sh
+
+      - name: 校验架构元数据与 APK 产物
+        run: |
+          set -euo pipefail
+          ARCH_DIR="out/aarch64_cortex-a53"
+          test -f "$ARCH_DIR/ARCH.txt"
+          grep -q '^ARCH_PACKAGES=aarch64_cortex-a53$' "$ARCH_DIR/ARCH.txt"
+          ls -lh "$ARCH_DIR"
+          test -n "$(find "$ARCH_DIR" -maxdepth 1 -type f -name 'luci-app-mt5700deck-*.apk' -print -quit)"
+          test -n "$(find "$ARCH_DIR" -maxdepth 1 -type f -name 'luci-i18n-mt5700deck-zh-cn-*.apk' -print -quit)"
+
+      - name: 上传 APK 构件
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: luci-app-mt5700deck-apk-aarch64_cortex-a53-openwrt-25.12.5
+          path: out/aarch64_cortex-a53/
+          if-no-files-found: error
+          retention-days: 7

@@ -44,6 +44,16 @@ make package/luci-app-mt5700deck/compile V=s
 
 运行时依赖 `luci-app-mt5700` 提供的 rpcd ucode 对象 `mt5700` 与 Rust 后端。
 
+## GitHub Actions 云编译
+
+推送到 `master`、推送 `v*` 标签或在 Actions 页面手动派发时，会使用 `openwrt/sdk:aarch64_cortex-a53-25.12.5` 构建面向 ARM64 Cortex-A53（`mediatek/filogic`，MT798x 等）的 APK，并在构件中上传：
+
+- `luci-app-mt5700deck-*.apk`
+- `luci-i18n-mt5700deck-zh-cn-*.apk`
+- `ARCH.txt`（SDK 实际架构、目标板和版本信息）
+
+本仓库是纯 LuCI 前端包，OpenWrt 包元数据中的 `PKGARCH` 为 `all`；CI 使用 Cortex-A53 目标 SDK 生成与目标固件一致的 APK 依赖元数据，产物可安装到对应 A53 固件，也可用于其他兼容 OpenWrt 架构。运行时仍需设备上存在 `luci-app-mt5700` 后端包。
+
 ## 视觉与动效
 
 CSS 变量、布局尺寸、圆角、阴影、缓动与关键帧统一使用 `mtd-` 命名空间：

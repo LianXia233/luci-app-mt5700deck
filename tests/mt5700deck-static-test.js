@@ -88,6 +88,17 @@ ok(/MtConfigDrawer\.open/.test(settingsJs), 'settings.js must open modular confi
 ok(acl['luci-app-mt5700deck'].write.ubus.rc.includes('init'), 'ACL must allow service restart via rc.init');
 ok(acl['luci-app-mt5700deck'].write.ubus.service.includes('set'), 'ACL must allow procd service recovery via ubus');
 
+/* ---------- ARM64 Cortex-A53 APK CI ---------- */
+const ciWorkflow = read('.github/workflows/build-apk.yml');
+const ciScript = read('scripts/ci-build-apk.sh');
+ok(/openwrt\/sdk:aarch64_cortex-a53-25\.12\.5/.test(ciWorkflow), 'CI must use the aarch64_cortex-a53 OpenWrt SDK image');
+ok(/actions\/checkout@v7(?:\.|\s|$)/m.test(ciWorkflow), 'CI must use Node24-native actions/checkout v7');
+ok(/actions\/upload-artifact@v7(?:\.|\s|$)/m.test(ciWorkflow), 'CI must use Node24-native actions/upload-artifact v7');
+ok(!/actions\/(checkout|upload-artifact)@v[0-6](?:\.|\s|$)/m.test(ciWorkflow), 'CI must not use Node20-era checkout/upload actions');
+ok(!/actions\/download-artifact@v[0-7](?:\.|\s|$)/m.test(ciWorkflow), 'CI must use download-artifact v8 if download is added');
+ok(/EXPECTED_ARCH="aarch64_cortex-a53"/.test(ciScript), 'SDK build script must gate ARCH_PACKAGES to aarch64_cortex-a53');
+ok(/luci-i18n-mt5700deck-zh-cn/.test(ciScript), 'SDK build script must collect the Chinese language APK');
+
 
 /* ---------- 中文 i18n 门禁 ---------- */
 function parsePo(text) {
