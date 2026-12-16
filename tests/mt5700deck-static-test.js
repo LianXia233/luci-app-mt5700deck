@@ -73,6 +73,17 @@ const statusJs = read('htdocs/luci-static/resources/view/mt5700deck/status.js');
 ok(/mtdParsePdpAddresses/.test(statusJs) && /mtdParseDhcp/.test(statusJs), 'status.js must parse IPv4/IPv6/DHCP details');
 ok(/\.mtd-detail-grid/.test(css) && /\.mtd-detail-tab\.is-active/.test(css), 'CSS must style network detail tabs');
 
+/* 顶部状态卡信息层级：不能只放大显示模组型号。 */
+[
+	'模组型号', 'RSRP 接收功率', 'SINR 信噪比', '主小区频段', 'SIM 卡状态',
+	'data-role="operator"', 'data-role="rsrp-note"', 'data-role="sinr-note"',
+	'data-role="band-note"', 'data-role="sim-note"'
+].forEach((token) => ok(statusJs.indexOf(token) >= 0, `status hero missing ${token}`));
+ok(/function signalQuality/.test(statusJs) && /function sinrQuality/.test(statusJs), 'status hero must explain signal quality');
+ok(!/data-role="chips"/.test(statusJs), 'status hero should use structured metric tiles instead of the old chip row');
+ok(/\.mtd-hero-metrics/.test(css) && /\.mtd-hero-metric\[data-tone="good"\]/.test(css), 'CSS must style structured hero metrics and tones');
+ok(/@media \(max-width: 640px\)[\s\S]*\.mtd-hero-metrics/.test(css), 'status hero must adapt metric grid on mobile');
+
 const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
 [
 	'legacy/config-connection', 'legacy/config-network',

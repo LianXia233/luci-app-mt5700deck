@@ -11654,3 +11654,160 @@ a.mtd-round-action.mtd-back-luci:hover { filter: brightness(1.05); }
   .mtd-detail-grid { grid-template-columns: 1fr; }
   .mtd-detail-tab { flex: 1 1 auto; padding: 9px 10px; }
 }
+
+/* ------------------------------------------------------------------
+ * 状态总览 Hero：型号 / 身份信息 / 射频指标 / 采样信息分层展示。
+ * 旧版把型号作为唯一主标题，RSRP、SINR、频段和 SIM 全挤在同一组胶囊里；
+ * 这里改成可扫描的指标网格，并保留右侧信号花形作为视觉焦点。
+ * ------------------------------------------------------------------ */
+.mtd-status-card {
+  background:
+    radial-gradient(120% 150% at 0% 0%, rgba(47, 124, 246, 0.09), transparent 58%),
+    var(--mtd-card);
+}
+.mtd-status-inner {
+  gap: 16px;
+  min-height: 0;
+}
+.mtd-status-head { margin-bottom: 0; }
+.mtd-hero-id-row {
+  gap: 13px !important;
+  margin: 10px 0 12px !important;
+}
+.mtd-hero-eyebrow {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--mtd-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.mtd-hero-id-row .mtd-ip-text {
+  font-size: clamp(21px, 2vw, 27px);
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+}
+.mtd-hero-id-row .mtd-ip6 {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+}
+.mtd-hero-operator {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mtd-primary-soft);
+  color: var(--mtd-primary);
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtd-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.mtd-hero-metric {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 11px 8px;
+  border: 1px solid var(--mtd-line);
+  border-radius: 14px;
+  background: var(--mtd-tile);
+  transition: transform 0.2s var(--mtd-ease), border-color 0.2s var(--mtd-ease), background 0.2s var(--mtd-ease), box-shadow 0.2s var(--mtd-ease);
+}
+.mtd-hero-metric:hover {
+  transform: translateY(-1px);
+  border-color: var(--mtd-primary-soft);
+  box-shadow: 0 6px 16px rgba(23, 24, 28, 0.06);
+}
+.mtd-hero-metric-label {
+  color: var(--mtd-muted);
+  font-size: 10.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtd-hero-metric-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.mtd-hero-metric-value b {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 850;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtd-hero-metric-value em {
+  color: var(--mtd-muted);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 750;
+}
+.mtd-hero-metric-value.is-text b { font-size: 16px; }
+.mtd-hero-metric small {
+  color: var(--mtd-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.28;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtd-hero-metric[data-tone="good"] .mtd-hero-metric-value b { color: var(--mtd-ok); }
+.mtd-hero-metric[data-tone="fair"] .mtd-hero-metric-value b { color: var(--mtd-warn); }
+.mtd-hero-metric[data-tone="weak"] .mtd-hero-metric-value b { color: var(--mtd-bad); }
+.mtd-hero-metric[data-tone="plain"] .mtd-hero-metric-value b { color: var(--mtd-primary); }
+.mtd-hero-metric[data-tone="good"] { background: var(--mtd-ok-soft); }
+.mtd-hero-metric[data-tone="fair"] { background: var(--mtd-warn-soft); }
+.mtd-hero-metric[data-tone="weak"] { background: var(--mtd-bad-soft); }
+.mtd-status-card .mtd-status-cells {
+  gap: 28px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mtd-line);
+}
+.mtd-status-card .mtd-status-cell-value { font-size: 15px; }
+.mtd-status-inner .mtd-signal-orb {
+  width: 104px;
+  flex-basis: 104px;
+}
+
+@media (max-width: 640px) {
+  .mtd-status-inner { gap: 12px; display: block; }
+  .mtd-status-main { padding-right: 0 !important; }
+  .mtd-status-inner .mtd-signal-orb { display: none; }
+  .mtd-hero-id-row { gap: 11px !important; margin: 12px 0 !important; }
+  .mtd-hero-id-row .mtd-country-badge { width: 48px; height: 48px; flex-basis: 48px; }
+  .mtd-hero-operator { white-space: normal; }
+  .mtd-hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .mtd-hero-metric { padding: 9px 10px; border-radius: 13px; }
+  .mtd-hero-metric-value b { font-size: 17px; }
+  .mtd-hero-metric-value.is-text b { font-size: 14.5px; }
+  .mtd-status-card .mtd-status-cells { gap: 16px; padding-top: 10px; }
+}
+
+@media (max-width: 380px) {
+  .mtd-hero-metrics { grid-template-columns: 1fr 1fr; }
+  .mtd-hero-metric small { display: none; }
+}

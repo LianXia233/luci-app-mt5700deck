@@ -293,18 +293,39 @@ return L.view.extend({
 						'<span class="mtd-card-title">状态</span>' +
 						'<span class="mtd-chip" data-role="state-chip"><i class="mtd-chip-dot"></i>等待采样</span>' +
 					'</div>' +
-					'<div class="mtd-status-ip-row">' +
+					'<div class="mtd-status-ip-row mtd-hero-id-row">' +
 						'<button class="mtd-country-badge mtd-pressable" data-role="badge" type="button" aria-label="立即采样" title="点击立即采样">' +
 							C.flower(52, 'mtd-flower-mask') +
 							'<span class="mtd-country-code" data-role="mode">--</span>' +
 						'</button>' +
 					'<div class="mtd-ip-stack">' +
+						'<span class="mtd-hero-eyebrow">模组型号</span>' +
 						'<button class="mtd-ip-text" data-role="headline" type="button" title="点击复制模组标识">读取中…</button>' +
 						'<div class="mtd-ip6" data-role="subline">ICCID --</div>' +
+						'<span class="mtd-hero-operator" data-role="operator">等待网络注册</span>' +
 					'</div>' +
 				'</div>' +
-				'<div class="mtd-ip-chips" data-role="chips">' +
-					'<span class="mtd-chip">检测中</span>' +
+				'<div class="mtd-hero-metrics" data-role="metrics">' +
+					'<div class="mtd-hero-metric" data-role="rsrp-tile" data-tone="unknown">' +
+						'<span class="mtd-hero-metric-label">RSRP 接收功率</span>' +
+						'<div class="mtd-hero-metric-value"><b data-role="rsrp">--</b><em>dBm</em></div>' +
+						'<small data-role="rsrp-note">等待采样</small>' +
+					'</div>' +
+					'<div class="mtd-hero-metric" data-role="sinr-tile" data-tone="unknown">' +
+						'<span class="mtd-hero-metric-label">SINR 信噪比</span>' +
+						'<div class="mtd-hero-metric-value"><b data-role="sinr">--</b><em>dB</em></div>' +
+						'<small data-role="sinr-note">等待采样</small>' +
+					'</div>' +
+					'<div class="mtd-hero-metric" data-role="band-tile" data-tone="plain">' +
+						'<span class="mtd-hero-metric-label">主小区频段</span>' +
+						'<div class="mtd-hero-metric-value is-text"><b data-role="band">--</b></div>' +
+						'<small data-role="band-note">等待驻网</small>' +
+					'</div>' +
+					'<div class="mtd-hero-metric" data-role="sim-tile" data-tone="unknown">' +
+						'<span class="mtd-hero-metric-label">SIM 卡状态</span>' +
+						'<div class="mtd-hero-metric-value is-text"><b data-role="sim">--</b></div>' +
+						'<small data-role="sim-note">等待检测</small>' +
+					'</div>' +
 				'</div>' +
 					'<div class="mtd-status-cells">' +
 						'<div class="mtd-status-cell"><div class="mtd-status-cell-label">上次采样</div>' +
@@ -492,6 +513,32 @@ return L.view.extend({
 			return 0;
 		}
 
+		function signalQuality(rsrp) {
+			if (rsrp == null) return { label: '等待采样', tone: 'unknown' };
+			if (rsrp >= -80) return { label: '信号极佳', tone: 'good' };
+			if (rsrp >= -90) return { label: '信号优秀', tone: 'good' };
+			if (rsrp >= -100) return { label: '信号良好', tone: 'fair' };
+			if (rsrp >= -110) return { label: '信号一般', tone: 'fair' };
+			return { label: '信号较弱', tone: 'weak' };
+		}
+
+		function sinrQuality(sinr) {
+			if (sinr == null) return { label: '等待采样', tone: 'unknown' };
+			if (sinr >= 20) return { label: '信噪比优秀', tone: 'good' };
+			if (sinr >= 13) return { label: '信噪比良好', tone: 'good' };
+			if (sinr >= 0) return { label: '信噪比一般', tone: 'fair' };
+			return { label: '干扰较强', tone: 'weak' };
+		}
+
+		function setHeroMetric(role, value, note, tone) {
+			var tile = statusCard.querySelector('[data-role="' + role + '-tile"]');
+			var valueEl = statusCard.querySelector('[data-role="' + role + '"]');
+			var noteEl = statusCard.querySelector('[data-role="' + role + '-note"]');
+			if (valueEl) valueEl.textContent = value;
+			if (noteEl) noteEl.textContent = note;
+			if (tile && tone) tile.setAttribute('data-tone', tone);
+		}
+
 		function paintSignal(hcsq) {
 			var orb = statusCard.querySelector('[data-role="fab"]');
 			var val = statusCard.querySelector('[data-role="signal-value"]');
@@ -669,14 +716,29 @@ return L.view.extend({
 				detailData.model = model || '';
 				renderDetail();
 
+				var rsrp = hcsq && hcsq.rsrp != null ? hcsq.rsrp : null;
+				var sinr = hcsq && hcsq.sinr != null ? hcsq.sinr : null;
+				var rsrpQuality = signalQuality(rsrp);
+				var sinrQuality = sinrQuality(sinr);
+				var bandText = mainCarrier ? mtdFmtBand(mainCarrier) : '--';
+				var bandNote = mainCarrier && mainCarrier.dlFreqKHz
+					? mtdFmtFreq(mainCarrier.dlFreqKHz)
+					: (mode && mode !== '--' ? mode + ' 主载波' : '等待驻网');
+				var operatorText = operator || plmn || (ready ? '已识别 SIM，等待网络注册' : '等待 SIM 就绪');
+
 				statusCard.querySelector('[data-role="mode"]').textContent = mode;
 				statusCard.querySelector('[data-role="headline"]').textContent = model || 'MT5700M';
-				statusCard.querySelector('[data-role="chips"]').innerHTML =
-					UI.chip('RSRP ' + mtdFmtSignal(hcsq && hcsq.rsrp, 'dBm'), ready ? 'ok' : 'warn') +
-					UI.chip('SINR ' + mtdFmtSignal(hcsq && hcsq.sinr, 'dB'), 'primary') +
-					UI.chip(mainCarrier ? mtdFmtBand(mainCarrier) : 'Band --', 'plain') +
-					UI.chip('SIM ' + sim, ready ? 'ok' : 'bad', ready);
 				statusCard.querySelector('[data-role="subline"]').textContent = iccid ? ('ICCID ' + iccid) : 'ICCID --';
+				statusCard.querySelector('[data-role="operator"]').textContent = operatorText;
+				setHeroMetric('rsrp', rsrp == null ? '--' : String(rsrp), rsrpQuality.label, ready ? rsrpQuality.tone : 'warn');
+				setHeroMetric('sinr', sinr == null ? '--' : String(sinr), sinrQuality.label, ready ? sinrQuality.tone : 'warn');
+				setHeroMetric('band', bandText, bandNote, 'plain');
+				setHeroMetric(
+					'sim',
+					ready ? 'READY' : String(sim || '--'),
+					ready ? 'SIM 已就绪' : '请检查 SIM 卡或 PIN 状态',
+					ready ? 'good' : 'weak'
+				);
 				statusCard.querySelector('[data-role="sampled"]').textContent = C.clock(Date.now() / 1000);
 				paintSignal(hcsq);
 				paintRunning();
