@@ -5,7 +5,7 @@
 'use strict';
 'require baseclass';
 
-var MTD_UI_VERSION = '1.0.5';
+var MTD_UI_VERSION = '1.0.6';
 
 /* Inject the plugin stylesheet once. LuCI does not auto-load package CSS. */
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && !document.querySelector('link[data-mtd-css]')) {

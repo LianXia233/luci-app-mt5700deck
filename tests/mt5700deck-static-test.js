@@ -93,6 +93,12 @@ ok(/\.mtd-status-card \.mtd-country-badge[\s\S]*--mtd-primary/.test(css), 'unkno
 	const metrics = statusJs.indexOf('mtd-hero-metrics', orb);
 	ok(hero >= 0 && stack > hero && orb > stack && metrics > orb, 'signal flower must live in the identity row so it shares the NR flower center line');
 })();
+ok(statusJs.includes('function mtdSignalIconSvg'), 'signal flower must render a dedicated dynamic SVG icon');
+ok(statusJs.includes('data-role="signal-icon"') && statusJs.includes('mtd-signal-slash'), 'signal SVG must include an offline/no-data state mark');
+ok(!/data-role="signal-value"/.test(statusJs), 'signal flower must not duplicate the numeric RSRP readout');
+const paintSignalSrc = extractFunction(statusJs, 'paintSignal');
+ok(paintSignalSrc.includes("setAttribute('data-level'") && paintSignalSrc.includes("setAttribute('aria-label'"), 'paintSignal must expose level state and an accessible text label');
+ok(/@keyframes mtd-signal-bar-pulse/.test(css) && /prefers-reduced-motion: reduce[\s\S]*mtd-signal-bar\.is-lit/.test(css), 'active signal bars must animate and respect reduced motion');
 
 function extractFunction(src, name) {
 	const start = src.indexOf(`function ${name}`);
@@ -124,7 +130,7 @@ ok(/\.mt-imei-code[\s\S]*overflow-wrap: anywhere/.test(css), 'long IMEI and IPv6
 ok(/\.at-autorefresh input\[type="checkbox"\][\s\S]*width: 46px/.test(css), 'auto-refresh setting checkbox must use the unified switch geometry');
 const uiJsForNav = read('htdocs/luci-static/resources/mt5700deck/ui.js');
 ok((uiJsForNav.match(/\{ id: '/g) || []).length >= 10, 'deck has enough mobile destinations to require a scrollable nav');
-ok(/MTD_UI_VERSION = '1\.0\.5'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
+ok(/MTD_UI_VERSION = '1\.0\.6'/.test(read('htdocs/luci-static/resources/mt5700deck/compat.js')), 'CSS cache-busting version must be bumped after visual changes');
 const readme = read('README.md');
 ok(fs.existsSync(path.join(root, 'docs/images/status-overview.png')), 'README preview screenshot must exist in docs/images');
 ok(readme.includes('docs/images/status-overview.png'), 'README must embed the status overview preview screenshot');
@@ -140,6 +146,10 @@ ok(/@media \(max-width: 859px\)[\s\S]*?\.mtd-shell \.mt5700-loglist[\s\S]*?max-h
 ok(/@media \(min-width: 1101px\)[\s\S]*?\.mtd-shell \.mt5700-logtoolbar[\s\S]*?display:\s*grid/.test(css), 'wide log toolbar must use a dense aligned grid');
 ok(/\.mtd-shell \.mt5700-logpanel-hint[\s\S]*?overflow-wrap:\s*anywhere/.test(css), 'long log panel hints must wrap instead of clipping');
 ok(/@media \(max-width: 480px\)[\s\S]*?\.mtd-shell \.mt5700-logtoolbar[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)/.test(css), 'narrow log toolbar controls must stack in one column');
+const mobileGridRule = css.match(/\.mtd-shell \.mtd-detail-grid,[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)\s*!important;\s*\}/);
+ok(mobileGridRule && !mobileGridRule[0].includes('mtd-speed-pair'), 'mobile speed pair must not be forced into one stacked column');
+const mobileSpeedCss = css.slice(css.indexOf('速率卡：手机端也保持上传/下载左右并排'));
+ok(/grid-template-columns:\s*repeat\(2,\s*minmax\(0, 1fr\)\)\s*!important/.test(mobileSpeedCss), 'upload and download rates must remain side by side on phones');
 
 const settingsJs = read('htdocs/luci-static/resources/view/mt5700deck/settings.js');
 [

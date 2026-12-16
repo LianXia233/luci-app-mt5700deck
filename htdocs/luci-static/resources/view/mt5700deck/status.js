@@ -282,6 +282,20 @@ function mtdFmtSignal(v, unit) {
 	return v == null ? '--' : v + ' ' + unit;
 }
 
+function mtdSignalIconSvg() {
+	var heights = [10, 16, 22, 28, 34];
+	var bars = '';
+	for (var i = 0; i < heights.length; i++) {
+		bars += '<rect class="mtd-signal-bar" data-bar="' + i + '"' +
+			' x="' + (12 + i * 8) + '" y="' + (48 - heights[i]) + '"' +
+			' width="5.5" height="' + heights[i] + '" rx="2.75"></rect>';
+	}
+	return '<svg class="mtd-signal-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+		'<g class="mtd-signal-bars">' + bars + '</g>' +
+		'<path class="mtd-signal-slash" d="M15 49 L49 15"></path>' +
+	'</svg>';
+}
+
 return L.view.extend({
 	render: function () {
 		var C = window.Mt5700DeckCompat;
@@ -315,12 +329,10 @@ return L.view.extend({
 						'<div class="mtd-ip6" data-role="subline">ICCID --</div>' +
 						'<span class="mtd-hero-operator" data-role="operator">等待网络注册</span>' +
 					'</div>' +
-					'<div class="mtd-start-toggle mtd-signal-orb is-running" data-role="fab" title="实时信号强度">' +
+					'<div class="mtd-start-toggle mtd-signal-orb is-running" data-role="fab" title="实时信号状态" role="img" aria-label="等待信号采样">' +
 						C.flower(90, 'mtd-flower-bg', true) +
-						'<span class="mtd-signal-readout" data-role="signal-readout">' +
-							'<span class="mtd-signal-bars" data-role="signal-bars"></span>' +
-							'<strong class="mtd-signal-value" data-role="signal-value">--</strong>' +
-							'<span class="mtd-signal-unit">dBm</span>' +
+						'<span class="mtd-signal-icon" data-role="signal-icon" data-level="-1" data-tone="unknown">' +
+							mtdSignalIconSvg() +
 						'</span>' +
 					'</div>' +
 				'</div>' +
@@ -552,16 +564,24 @@ return L.view.extend({
 
 		function paintSignal(hcsq) {
 			var orb = statusCard.querySelector('[data-role="fab"]');
-			var val = statusCard.querySelector('[data-role="signal-value"]');
-			var bars = statusCard.querySelector('[data-role="signal-bars"]');
+			var icon = statusCard.querySelector('[data-role="signal-icon"]');
 			var rsrp = hcsq && hcsq.rsrp != null ? hcsq.rsrp : null;
 			var lvl = signalLevel(rsrp);
-			val.textContent = rsrp == null ? '--' : String(rsrp);
-			var barHtml = '';
-			for (var i = 0; i < 5; i++) barHtml += '<i class="' + (i <= lvl ? 'is-on' : '') + '"></i>';
-			bars.innerHTML = barHtml;
-			orb.className = 'mtd-start-toggle mtd-signal-orb is-running' +
-				(lvl < 0 ? ' is-unknown' : lvl >= 3 ? ' is-strong' : lvl >= 2 ? ' is-fair' : ' is-weak');
+			var quality = signalQuality(rsrp);
+			var toneClass = lvl < 0 ? 'is-unknown' : lvl >= 3 ? 'is-strong' : lvl >= 2 ? 'is-fair' : 'is-weak';
+
+			orb.className = 'mtd-start-toggle mtd-signal-orb is-running ' + toneClass;
+			orb.setAttribute('aria-label', '信号状态：' + quality.label);
+
+			if (icon) {
+				var bars = icon.querySelectorAll('.mtd-signal-bar');
+				icon.setAttribute('data-level', String(lvl));
+				icon.setAttribute('data-tone', quality.tone);
+				for (var i = 0; i < bars.length; i++) {
+					var lit = rsrp != null && i <= lvl;
+					bars[i].classList.toggle('is-lit', lit);
+				}
+			}
 		}
 
 		function paintRunning() {
